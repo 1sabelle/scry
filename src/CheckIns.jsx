@@ -116,12 +116,9 @@ export function DailyLog({ date, day, habits, emotions, activities, dayStartTime
 
   return (
     <section className="daily-log">
-      <div className="daily-log-heading">
-        <h2>
-          Daily log <span className="heading-date">{formatLong(date)}</span>
-        </h2>
-        <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
-      </div>
+      <h2>
+        Daily log <span className="heading-date">{formatLong(date)}</span>
+      </h2>
       {entries.length === 0 ? (
         <p className="empty">Nothing logged on this day yet.</p>
       ) : (
@@ -162,6 +159,9 @@ export function DailyLog({ date, day, habits, emotions, activities, dayStartTime
           })}
         </ul>
       )}
+      <div className="daily-log-actions">
+        <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
+      </div>
     </section>
   );
 }

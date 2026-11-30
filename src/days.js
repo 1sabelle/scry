@@ -36,6 +36,11 @@ export const DAILY_LINES = [
 
 export const EMPTY_DAY = { checkIns: [], habitsDone: [], gratitude: '', success: '' };
 
+// Whether the day has a gratitude or success line written.
+export function hasDailyLine(day) {
+  return DAILY_LINES.some((line) => day[line.field].trim() !== '');
+}
+
 export function isEmptyDay(day) {
   return day.checkIns.length === 0 && day.habitsDone.length === 0 && day.gratitude.trim() === '' && day.success.trim() === '';
 }

@@ -99,17 +99,17 @@ section, .settings, .collapsible {
 .layout {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
-  /* The calendar on the left; the day's log and, under it, its habits and lines on the right. */
-  grid-template-rows: auto 1fr;
-  grid-template-areas: 'calendar list' 'calendar day';
-  align-items: start;
+  /* The calendar beside the day's log, and the day's tasks across the full width below them. */
+  grid-template-areas: 'calendar list' 'day day';
   gap: 16px;
 }
 .layout .calendar { grid-area: calendar; }
-.layout .daily-log { grid-area: list; }
+/* The log's entries don't count towards its height, so the calendar alone sets the row and the log scrolls within it. */
+.layout .daily-log { grid-area: list; contain: size; display: flex; flex-direction: column; }
 .layout .day-panel { grid-area: day; }
 @media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: 'calendar' 'list' 'day'; }
+  .layout { grid-template-columns: 1fr; grid-template-areas: 'calendar' 'list' 'day'; }
+  .layout .daily-log { contain: none; }
 }
 
 .calendar-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
@@ -130,6 +130,9 @@ section, .settings, .collapsible {
 .day.is-today .number { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
 .day.is-selected { border-color: var(--accent); border-width: 2px; }
 .habit-mark { color: var(--accent); font-weight: 700; letter-spacing: -1px; }
+/* A star like the ones in the sky behind the page. */
+.daily-line-mark { color: var(--cream); font-size: 0.7rem; }
+.legend .daily-line-mark { font-size: 0.85rem; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
 .legend span { display: flex; align-items: center; gap: 5px; }
@@ -152,11 +155,11 @@ legend { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; lett
 .chip.static:hover { background: none; }
 .chip .count { color: var(--muted); font-size: 0.8rem; }
 .chip.on .count { color: inherit; opacity: 0.75; }
-.day-panel .habits, .daily-lines { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--border); }
-.day-panel > :first-child { margin-top: 0; padding-top: 0; border-top: none; }
-/* A legend normally straddles its fieldset's top border, hiding the line and pushing the padding below itself. Floated, it sits under the line like any heading. */
-.day-panel .habits > legend { float: left; }
-.day-panel .habits > legend + * { clear: both; }
+.day-panel-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; align-items: start; }
+.day-panel .habits { margin: 0; }
+@media (max-width: 760px) {
+  .day-panel-body { grid-template-columns: 1fr; }
+}
 .daily-lines { display: grid; gap: 8px; }
 .daily-line { display: grid; gap: 4px; }
 .daily-line-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -201,11 +204,17 @@ button:disabled { opacity: 0.55; cursor: default; }
 button.primary:disabled { opacity: 0.8; background: transparent; color: var(--accent); }
 
 .entry-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 4px; }
-.daily-log h2 { margin: 0; }
-.daily-log-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.daily-log-heading button { border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; }
-/* About six closed entries show; the rest scroll. */
-.daily-log .entry-list { margin: 0; position: relative; max-height: calc(6 * 2.25rem + 5 * 4px); overflow-y: auto; overscroll-behavior: contain; }
+.daily-log h2 { margin-top: 0; }
+/* The entries take the log's spare height, so New check-in sits in its bottom right corner. */
+.daily-log > .empty { flex: 1; }
+.daily-log-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.daily-log-actions button { border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; }
+/* Filling the log's height, the entries keep their own size and pack at the top. */
+.daily-log .entry-list { flex: 1; min-height: 0; align-content: start; margin: 0; position: relative; overflow-y: auto; overscroll-behavior: contain; }
+/* Stacked on a phone, about six closed entries show; the rest scroll. */
+@media (max-width: 760px) {
+  .daily-log .entry-list { flex: none; max-height: calc(6 * 2.25rem + 5 * 4px); }
+}
 /* A habit done is a quiet line between the check-ins, aligned with their times. */
 .habit-done { display: grid; border-radius: 8px; }
 .habit-done .entry-body { background: none; color: var(--muted); }

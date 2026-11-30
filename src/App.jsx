@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EMPTY_DAY, isEmptyDay } from './days.js';
-import { todayIso } from './dates.js';
+import { formatLong, todayIso } from './dates.js';
 import { loadData, saveData } from './storage.js';
 import Summary from './Summary.jsx';
 import Calendar from './Calendar.jsx';
@@ -74,15 +74,20 @@ export default function App() {
           onHabitsDoneChange={(habitsDone) => updateSelectedDay({ habitsDone })}
         />
         <section className="day-panel">
-          <DailyLines day={selectedDay} onChange={updateSelectedDay} />
-          <Habits
-            habits={data.habits}
-            days={data.days}
-            today={today}
-            isToday={isToday}
-            day={selectedDay}
-            onChange={(habitsDone) => updateSelectedDay({ habitsDone })}
-          />
+          <h2>
+            Daily tasks <span className="heading-date">{formatLong(selectedDate)}</span>
+          </h2>
+          <div className="day-panel-body">
+            <DailyLines day={selectedDay} onChange={updateSelectedDay} />
+            <Habits
+              habits={data.habits}
+              days={data.days}
+              today={today}
+              isToday={isToday}
+              day={selectedDay}
+              onChange={(habitsDone) => updateSelectedDay({ habitsDone })}
+            />
+          </div>
         </section>
       </main>
       <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} activities={data.activities} checkInDraft={checkInDraft} />

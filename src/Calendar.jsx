@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MOODS, averageMood } from './days.js';
+import { MOODS, averageMood, hasDailyLine } from './days.js';
 import { formatMonth, isoForYearMonthDay, weekdayMondayFirst } from './dates.js';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -47,6 +47,7 @@ export default function Calendar({ days, today, selectedDate, onSelect }) {
             <button key={date} className={classes.join(' ')} onClick={() => onSelect(date)}>
               <span className="number">{Number(date.slice(8))}</span>
               <span className="marks">
+                {day && hasDailyLine(day) && <DailyLineMark />}
                 {day?.habitsDone.length > 0 && <HabitMark count={day.habitsDone.length} />}
               </span>
             </button>
@@ -57,10 +58,15 @@ export default function Calendar({ days, today, selectedDate, onSelect }) {
         {MOODS.map((mood) => (
           <span key={mood.level}><i className={`swatch mood-${mood.level}`} /> {mood.label}</span>
         ))}
+        <span><DailyLineMark /> Gratitude or success</span>
         <span><HabitMark count={1} /> Habit done</span>
       </div>
     </section>
   );
+}
+
+function DailyLineMark() {
+  return <span className="daily-line-mark" aria-label="gratitude or success written">✦</span>;
 }
 
 // One tick per habit done, up to three.

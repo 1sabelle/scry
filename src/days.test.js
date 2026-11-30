@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { countPicks, findOptionByName, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+import { EMPTY_DAY, countPicks, findOptionByName, hasDailyLine, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+
+describe('hasDailyLine', () => {
+  it('is true when gratitude or success is written, ignoring whitespace', () => {
+    expect(hasDailyLine(EMPTY_DAY)).toBe(false);
+    expect(hasDailyLine({ ...EMPTY_DAY, gratitude: '  ' })).toBe(false);
+    expect(hasDailyLine({ ...EMPTY_DAY, gratitude: 'tea' })).toBe(true);
+    expect(hasDailyLine({ ...EMPTY_DAY, success: 'ran' })).toBe(true);
+  });
+});
 
 describe('upsertById', () => {
   it('orders entries through a day that starts after midnight', () => {

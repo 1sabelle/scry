@@ -10,12 +10,12 @@ function blankCheckIn(isToday) {
   return { id: null, time: isToday ? null : PAST_DAY_TIME, mood: null, emotions: [], activities: [], note: '' };
 }
 
-function blankDraft(date, isToday) {
-  return { date, checkIn: blankCheckIn(isToday), addedOptions: NO_ADDED_OPTIONS };
+function blankDraft(date, isToday, isOpen = false) {
+  return { date, checkIn: blankCheckIn(isToday), addedOptions: NO_ADDED_OPTIONS, isOpen };
 }
 
-// The check-in being written or edited on `date`, shared by the list (to pick one to edit) and the form.
-// Switching to another day starts a blank one.
+// The check-in being written or edited on `date`, shared by the list (to pick one to edit) and the sheet with the form.
+// The sheet is open while a check-in is being written; saving or cancelling closes it. Switching to another day starts a blank one.
 // An emotion or activity typed for the first time waits in `addedOptions` and joins the lists when the check-in is saved,
 // so one picked and then removed again never shows up anywhere. `onChange(checkIns, addedOptions)` saves both.
 export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange) {
@@ -43,15 +43,18 @@ export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange)
   return {
     draft,
     isEditing,
+    isOpen: drafted.isOpen,
+    hasUnsavedChanges,
     addedOptions,
     update: (change) => setDraft({ ...draft, ...change }),
-    edit: (checkIn) => setDrafted({ date, checkIn, addedOptions: NO_ADDED_OPTIONS }),
+    startNew: () => setDrafted(blankDraft(date, isToday, true)),
+    edit: (checkIn) => setDrafted({ date, checkIn, addedOptions: NO_ADDED_OPTIONS, isOpen: true }),
     cancel: () => setDrafted(blankDraft(date, isToday)),
     // Picks a new emotion or activity named `name`. `optionsField` is "emotions" or "activities".
     addOption(optionsField, name) {
       const option = { id: newId(), name, archived: false };
       setDrafted({
-        date,
+        ...drafted,
         checkIn: { ...draft, [optionsField]: [...draft[optionsField], option.id] },
         addedOptions: { ...addedOptions, [optionsField]: [...addedOptions[optionsField], option] },
       });
@@ -99,7 +102,7 @@ function useScrollToNewEntry(keys) {
   return entryListRef;
 }
 
-export function DailyLog({ day, habits, emotions, activities, dayStartTime, checkInDraft, onHabitsDoneChange }) {
+export function DailyLog({ date, day, habits, emotions, activities, dayStartTime, checkInDraft, onHabitsDoneChange }) {
   const [openIds, setOpenIds] = useState([]);
   const toggle = (id) => setOpenIds(openIds.includes(id) ? openIds.filter((openId) => openId !== id) : [...openIds, id]);
   const habitsDone = day.habitsDone.flatMap((done) => {
@@ -113,7 +116,12 @@ export function DailyLog({ day, habits, emotions, activities, dayStartTime, chec
 
   return (
     <section className="daily-log">
-      <h2>Daily log</h2>
+      <div className="daily-log-heading">
+        <h2>
+          Daily log <span className="heading-date">{formatLong(date)}</span>
+        </h2>
+        <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
+      </div>
       {entries.length === 0 ? (
         <p className="empty">Nothing logged on this day yet.</p>
       ) : (
@@ -158,13 +166,82 @@ export function DailyLog({ day, habits, emotions, activities, dayStartTime, chec
   );
 }
 
+const SHEET_MIN_WIDTH = 360;
+// However wide the sheet is dragged, this much of the page stays showing beside it.
+const PAGE_MIN_SHOWN = 160;
+const SHEET_RESIZE_KEY_STEP = 40;
+
+function clampSheetWidth(width) {
+  return Math.round(Math.min(Math.max(width, SHEET_MIN_WIDTH), window.innerWidth - PAGE_MIN_SHOWN));
+}
+
+// The check-in form in a sheet over the right side of the page (all of it on a phone).
+// Its left edge can be dragged, or moved with the arrow keys, to make it wider or narrower; the width holds until the page reloads.
+// Closing it with Escape, the backdrop or Cancel asks first if the check-in has unsaved changes.
+export function CheckInSheet({ date, days, emotions, activities, checkInDraft }) {
+  const dialogRef = useRef(null);
+  const [sheetWidth, setSheetWidth] = useState(null);
+  const { isOpen, hasUnsavedChanges, cancel } = checkInDraft;
+  const shownWidth = () => sheetWidth ?? dialogRef.current.offsetWidth;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen && !dialog.open) dialog.showModal();
+    else if (!isOpen && dialog.open) dialog.close();
+  }, [isOpen]);
+
+  function close() {
+    if (!hasUnsavedChanges || confirm('Discard this check-in?')) cancel();
+  }
+
+  function resizeWithKeys(event) {
+    const step = { ArrowLeft: SHEET_RESIZE_KEY_STEP, ArrowRight: -SHEET_RESIZE_KEY_STEP }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    setSheetWidth(clampSheetWidth(shownWidth() + step));
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="sheet"
+      style={sheetWidth ? { '--sheet-width': `${sheetWidth}px` } : undefined}
+      aria-label="Check-in"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      // The sheet's content fills the dialog, so a click on the dialog itself is a click on the backdrop.
+      onClick={(e) => e.target === dialogRef.current && close()}
+    >
+      <div
+        className="sheet-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the check-in sheet"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && setSheetWidth(clampSheetWidth(window.innerWidth - e.clientX))}
+        onKeyDown={resizeWithKeys}
+      />
+      {isOpen && <CheckInForm date={date} days={days} emotions={emotions} activities={activities} checkInDraft={checkInDraft} onClose={close} />}
+    </dialog>
+  );
+}
+
 // Emotions and activities are typed in; new ones are added as they are picked. Settings renames, merges and deletes them.
-export function CheckInForm({ date, days, emotions, activities, checkInDraft }) {
-  const { draft, isEditing, addedOptions, update, addOption, save, cancel } = checkInDraft;
+function CheckInForm({ date, days, emotions, activities, checkInDraft, onClose }) {
+  const { draft, isEditing, addedOptions, update, addOption, save } = checkInDraft;
 
   return (
     <div className="check-ins">
-      <h2>{formatLong(date)}</h2>
+      <div className="sheet-heading">
+        <h2>{formatLong(date)}</h2>
+        <button className="sheet-close" onClick={onClose} aria-label="Close">×</button>
+      </div>
       <fieldset>
         <legend>
           {isEditing ? `Edit the ${draft.time} check-in` : 'How are you feeling?'}
@@ -204,12 +281,12 @@ export function CheckInForm({ date, days, emotions, activities, checkInDraft }) 
         onAdd={(name) => addOption('activities', name)}
       />
 
-      <textarea rows={2} placeholder="A note about this moment (optional)" value={draft.note} onChange={(e) => update({ note: e.target.value })} />
+      <textarea rows={4} placeholder="A note about this moment (optional)" value={draft.note} onChange={(e) => update({ note: e.target.value })} />
       <div className="form-actions">
         <button className="primary" disabled={draft.mood === null} onClick={save}>
           {isEditing ? 'Save check-in' : 'Check in'}
         </button>
-        {isEditing && <button onClick={cancel}>Cancel</button>}
+        <button onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
@@ -306,7 +383,7 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
   );
 }
 
-const SUGGESTION_COUNT = 5;
+const SUGGESTION_COUNT = 12;
 
 // With nothing typed, the most picked emotions or activities; otherwise those starting with the typed name, then those containing it.
 // Archived and already picked ones are left out.

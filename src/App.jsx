@@ -4,7 +4,7 @@ import { todayIso } from './dates.js';
 import { loadData, saveData } from './storage.js';
 import Summary from './Summary.jsx';
 import Calendar from './Calendar.jsx';
-import { CheckInForm, DailyLog, useCheckInDraft } from './CheckIns.jsx';
+import { CheckInSheet, DailyLog, useCheckInDraft } from './CheckIns.jsx';
 import DailyLines from './DailyLines.jsx';
 import Habits from './Habits.jsx';
 import Patterns from './Patterns.jsx';
@@ -64,6 +64,7 @@ export default function App() {
         <Calendar days={data.days} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} />
         <DailyLog
           key={selectedDate}
+          date={selectedDate}
           day={selectedDay}
           habits={data.habits}
           emotions={data.emotions}
@@ -73,7 +74,6 @@ export default function App() {
           onHabitsDoneChange={(habitsDone) => updateSelectedDay({ habitsDone })}
         />
         <section className="day-panel">
-          <CheckInForm date={selectedDate} days={data.days} emotions={data.emotions} activities={data.activities} checkInDraft={checkInDraft} />
           <DailyLines day={selectedDay} onChange={updateSelectedDay} />
           <Habits
             habits={data.habits}
@@ -85,6 +85,7 @@ export default function App() {
           />
         </section>
       </main>
+      <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} activities={data.activities} checkInDraft={checkInDraft} />
       <Patterns data={data} today={today} onSelect={setSelectedDate} />
       <Settings data={data} onReplace={setData} />
       <footer>Everything stays in this browser. Nothing is sent anywhere.</footer>

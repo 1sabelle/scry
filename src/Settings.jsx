@@ -42,8 +42,8 @@ function HabitSettings({ data, onReplace }) {
   }
 
   return (
-    <div className="settings-group">
-      <h3>Habits</h3>
+    <details className="settings-group" open>
+      <summary>Habits</summary>
       {data.habits.map((habit) => (
         <div key={habit.id} className={`habit-setting ${habit.archived ? 'is-archived' : ''}`}>
           <input
@@ -60,7 +60,7 @@ function HabitSettings({ data, onReplace }) {
         <input placeholder="New habit" value={newName} onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" disabled={!newName.trim()}>Add habit</button>
       </form>
-    </div>
+    </details>
   );
 }
 
@@ -97,8 +97,8 @@ function OptionSettings({ data, onReplace, title, optionsField, singular }) {
   }
 
   return (
-    <div className="settings-group">
-      <h3>{title}</h3>
+    <details className="settings-group" open>
+      <summary>{title}</summary>
       <p className="hint">
         New {title.toLowerCase()} are added by typing them in a check-in. Renaming {article(singular)} {singular} renames it in past check-ins too, and
         giving it the name of another merges the two.
@@ -116,7 +116,7 @@ function OptionSettings({ data, onReplace, title, optionsField, singular }) {
           <PickedCount count={pickedCounts.get(option.id) ?? 0} />
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 

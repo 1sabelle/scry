@@ -11,6 +11,9 @@ import Patterns from './Patterns.jsx';
 import Search from './Search.jsx';
 import Settings from './Settings.jsx';
 import Starfield from './Starfield.jsx';
+import { leaveForSister } from './handoff.js';
+
+const SISTER_URL = import.meta.env.DEV ? 'http://localhost:5173' : 'https://tide.belle.fyi';
 
 export default function App() {
   const [data, setData] = useState(loadData);
@@ -50,6 +53,9 @@ export default function App() {
         <h1>
           <img className="wordmark" src="/scry-wordmark.svg" alt="Scry" width={80} height={50} />
         </h1>
+        <a className="sister" href={`${SISTER_URL}/?from=scry`} onClick={leaveForSister}>
+          <img className="wordmark" src="/tide-wordmark.svg" alt="Tide" width={58} height={28} />
+        </a>
         {saveFailed && <p className="warning">Could not save to browser storage. Export your data to keep it.</p>}
       </header>
       <Summary data={data} today={today} />

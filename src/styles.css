@@ -290,3 +290,25 @@ footer { color: #1f1b26; font-size: 0.8rem; text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   .star { animation: none; }
 }
+
+/* Tide's wordmark, small in the header, leads to the sister app. */
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+header .warning { flex-basis: 100%; }
+.sister { opacity: 0.5; transition: opacity 200ms ease; }
+.sister:hover, .sister:focus-visible { opacity: 1; }
+
+/* Handoff to Tide: the page fades while the dusk sky sinks below the horizon and the night
+   deepens to Tide's background, so Tide opens onto the sky Scry ended on. */
+body { transition: background-color 700ms ease; }
+body::before { transition: opacity 700ms ease-out, transform 700ms ease-in; }
+.app { transition: opacity 450ms ease; }
+html.leaving body { background-color: #141a29; }
+html.leaving body::before { opacity: 0; transform: translateY(40%); }
+html.leaving .app { opacity: 0; }
+
+/* Arriving from Tide, whose night has just lifted into Scry's dusk. */
+html.arriving .app { animation: arrive 600ms ease-out both; }
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html.arriving .app { animation: none; }
+}

@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="color-scheme" content="dark" />
+    <!-- The dusk sky from body::before in styles.css, painted before the stylesheet loads so
+         arriving from the sister app never flashes or jumps. styles.css takes over once loaded. -->
+    <style>
+      body {
+        background: #191922 fixed linear-gradient(to bottom, #191922 0%, #1e202f 30%, #29293d 45%, #323347 55%, #3e3f52 65%, #515060 75%, #615f68 82%, #716c6e 88%, #837673 93%, #957e72 97%, #a3816e 100%);
+      }
+    </style>
     <title>Scry</title>
   </head>
   <body>

@@ -1,6 +1,6 @@
 import { DAILY_LINES } from './days.js';
 
-// Every piece of writing whose text contains `query`, ignoring case: check-in notes and each
+// Every piece of writing whose text contains `query`, ignoring case: check-in and activity notes and each
 // day's gratitude and success. Newest day first, and within a day in the order they are shown.
 export function searchWriting(days, query) {
   const needle = query.trim().toLowerCase();
@@ -15,6 +15,7 @@ export function searchWriting(days, query) {
 function writingOn(date, day) {
   return [
     ...day.checkIns.map((checkIn) => ({ id: checkIn.id, date, label: checkIn.time, text: checkIn.note })),
+    ...day.activitiesDone.map((done) => ({ id: done.id, date, label: done.time, text: done.note })),
     ...DAILY_LINES.map((line) => ({ id: `${date}-${line.field}`, date, label: line.label, text: day[line.field] })),
   ].filter((piece) => piece.text.trim() !== '');
 }

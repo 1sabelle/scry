@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { MOODS, PAST_DAY_TIME, countPicks, findOptionByName, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+import { MOODS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
 import { formatLong, nowTime } from './dates.js';
 
-const NO_ADDED_OPTIONS = { emotions: [], activities: [] };
+const NO_ADDED_OPTIONS = { emotions: [], tags: [] };
 
 // A new check-in today has time null until its time is changed: it is then saved at the time it is checked in,
 // so it lands after anything logged while it was being written.
 function blankCheckIn(isToday) {
-  return { id: null, time: isToday ? null : PAST_DAY_TIME, mood: null, emotions: [], activities: [], note: '' };
+  return { id: null, time: isToday ? null : PAST_DAY_TIME, mood: null, emotions: [], tags: [], note: '' };
 }
 
 function blankDraft(date, isToday, isOpen = false) {
@@ -16,7 +16,7 @@ function blankDraft(date, isToday, isOpen = false) {
 
 // The check-in being written or edited on `date`, shared by the list (to pick one to edit) and the sheet with the form.
 // The sheet is open while a check-in is being written; saving or cancelling closes it. Switching to another day starts a blank one.
-// An emotion or activity typed for the first time waits in `addedOptions` and joins the lists when the check-in is saved,
+// An emotion or tag typed for the first time waits in `addedOptions` and joins the lists when the check-in is saved,
 // so one picked and then removed again never shows up anywhere. `onChange(checkIns, addedOptions)` saves both.
 export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange) {
   const [drafted, setDrafted] = useState(() => blankDraft(date, isToday));
@@ -25,12 +25,12 @@ export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange)
   const setDraft = (checkIn) => setDrafted({ ...drafted, checkIn });
   const addedOptions = {
     emotions: drafted.addedOptions.emotions.filter((option) => draft.emotions.includes(option.id)),
-    activities: drafted.addedOptions.activities.filter((option) => draft.activities.includes(option.id)),
+    tags: drafted.addedOptions.tags.filter((option) => draft.tags.includes(option.id)),
   };
   const isEditing = draft.id !== null;
   const hasUnsavedChanges = isEditing
     ? JSON.stringify(draft) !== JSON.stringify(checkIns.find((checkIn) => checkIn.id === draft.id))
-    : draft.mood !== null || draft.emotions.length > 0 || draft.activities.length > 0 || draft.note.trim() !== '';
+    : draft.mood !== null || draft.emotions.length > 0 || draft.tags.length > 0 || draft.note.trim() !== '';
 
   // The browser asks before closing or reloading the page while a check-in is half written.
   useEffect(() => {
@@ -50,7 +50,7 @@ export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange)
     startNew: () => setDrafted(blankDraft(date, isToday, true)),
     edit: (checkIn) => setDrafted({ date, checkIn, addedOptions: NO_ADDED_OPTIONS, isOpen: true }),
     cancel: () => setDrafted(blankDraft(date, isToday)),
-    // Picks a new emotion or activity named `name`. `optionsField` is "emotions" or "activities".
+    // Picks a new emotion or tag named `name`. `optionsField` is "emotions" or "tags".
     addOption(optionsField, name) {
       const option = { id: newId(), name, archived: false };
       setDrafted({
@@ -70,8 +70,9 @@ export function useCheckInDraft(date, isToday, checkIns, dayStartTime, onChange)
   };
 }
 
-// The day's check-ins and habits done, in order by time. A check-in is one compact line; opening it shows its whole note
-// and lets it be edited or deleted. Opening a habit done lets its time be changed; it is unticked under Habits.
+// The day's check-ins, habits done and activities done, in order by time. A check-in is one compact line; opening it shows
+// its whole note and lets it be edited or deleted. Opening a habit done lets its time be changed; it is unticked under Habits.
+// Opening an activity done lets its time and note be changed, or it be deleted.
 function entryKey(entry) {
   return entry.habit ? `habit-${entry.habitId}` : entry.id;
 }
@@ -102,16 +103,30 @@ function useScrollToNewEntry(keys) {
   return entryListRef;
 }
 
-export function DailyLog({ date, day, habits, emotions, activities, dayStartTime, checkInDraft, onHabitsDoneChange }) {
+// An activity is logged from a small form under the log; a name typed for the first time joins the activities when logged.
+// `onActivitiesDoneChange(activitiesDone, addedActivities)` saves both.
+export function DailyLog({ date, day, days, isToday, habits, emotions, tags, activities, dayStartTime, checkInDraft, onHabitsDoneChange, onActivitiesDoneChange }) {
   const [openIds, setOpenIds] = useState([]);
+  const [isLoggingActivity, setIsLoggingActivity] = useState(false);
   const toggle = (id) => setOpenIds(openIds.includes(id) ? openIds.filter((openId) => openId !== id) : [...openIds, id]);
   const habitsDone = day.habitsDone.flatMap((done) => {
     const habit = habits.find((candidate) => candidate.id === done.habitId);
     return habit ? [{ ...done, habit }] : [];
   });
-  const entries = sortByTimeOfDay([...day.checkIns, ...habitsDone], dayStartTime);
+  const activitiesDone = day.activitiesDone.flatMap((done) => {
+    const activity = activities.find((candidate) => candidate.id === done.activityId);
+    return activity ? [{ ...done, activity }] : [];
+  });
+  const entries = sortByTimeOfDay([...day.checkIns, ...habitsDone, ...activitiesDone], dayStartTime);
   const changeHabitTime = (habitId, time) =>
     onHabitsDoneChange(day.habitsDone.map((done) => (done.habitId === habitId ? { ...done, time } : done)));
+  const changeActivityDone = (id, change) =>
+    onActivitiesDoneChange(day.activitiesDone.map((done) => (done.id === id ? { ...done, ...change } : done)), []);
+  const deleteActivityDone = (id) => onActivitiesDoneChange(day.activitiesDone.filter((done) => done.id !== id), []);
+  const logActivity = (activityDone, addedActivities) => {
+    onActivitiesDoneChange(upsertById(day.activitiesDone, activityDone, dayStartTime), addedActivities);
+    setIsLoggingActivity(false);
+  };
   const entryListRef = useScrollToNewEntry(entries.map(entryKey));
 
   return (
@@ -136,6 +151,18 @@ export function DailyLog({ date, day, habits, emotions, activities, dayStartTime
                 />
               );
             }
+            if (entry.activity) {
+              return (
+                <ActivityDoneEntry
+                  key={entry.id}
+                  done={entry}
+                  isOpen={openIds.includes(entry.id)}
+                  onToggle={() => toggle(entry.id)}
+                  onChange={(change) => changeActivityDone(entry.id, change)}
+                  onDelete={() => deleteActivityDone(entry.id)}
+                />
+              );
+            }
             const checkIn = entry;
             const isOpen = openIds.includes(checkIn.id);
             const isEditing = checkIn.id === checkInDraft.draft.id;
@@ -145,7 +172,7 @@ export function DailyLog({ date, day, habits, emotions, activities, dayStartTime
                   <span className="entry-time">{checkIn.time}</span>
                   <span className={`mood-dot mood-${checkIn.mood}`} />
                   <span className="check-in-mood">{moodLabel(checkIn.mood)}</span>
-                  <PickedNames checkIn={checkIn} emotions={emotions} activities={activities} />
+                  <PickedNames checkIn={checkIn} emotions={emotions} tags={tags} />
                   {checkIn.note && <span className="check-in-note">{checkIn.note}</span>}
                 </button>
                 {isOpen && (
@@ -159,9 +186,14 @@ export function DailyLog({ date, day, habits, emotions, activities, dayStartTime
           })}
         </ul>
       )}
-      <div className="daily-log-actions">
-        <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
-      </div>
+      {isLoggingActivity ? (
+        <ActivityForm activities={activities} days={days} isToday={isToday} onLog={logActivity} onCancel={() => setIsLoggingActivity(false)} />
+      ) : (
+        <div className="daily-log-actions">
+          <button onClick={() => setIsLoggingActivity(true)}>Log activity</button>
+          <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
+        </div>
+      )}
     </section>
   );
 }
@@ -178,7 +210,7 @@ function clampSheetWidth(width) {
 // The check-in form in a sheet over the right side of the page (all of it on a phone).
 // Its left edge can be dragged, or moved with the arrow keys, to make it wider or narrower; the width holds until the page reloads.
 // Closing it with Escape, the backdrop or Cancel asks first if the check-in has unsaved changes.
-export function CheckInSheet({ date, days, emotions, activities, checkInDraft }) {
+export function CheckInSheet({ date, days, emotions, tags, checkInDraft }) {
   const dialogRef = useRef(null);
   const [sheetWidth, setSheetWidth] = useState(null);
   const { isOpen, hasUnsavedChanges, cancel } = checkInDraft;
@@ -227,13 +259,13 @@ export function CheckInSheet({ date, days, emotions, activities, checkInDraft })
         onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && setSheetWidth(clampSheetWidth(window.innerWidth - e.clientX))}
         onKeyDown={resizeWithKeys}
       />
-      {isOpen && <CheckInForm date={date} days={days} emotions={emotions} activities={activities} checkInDraft={checkInDraft} onClose={close} />}
+      {isOpen && <CheckInForm date={date} days={days} emotions={emotions} tags={tags} checkInDraft={checkInDraft} onClose={close} />}
     </dialog>
   );
 }
 
-// Emotions and activities are typed in; new ones are added as they are picked. Settings renames, merges and deletes them.
-function CheckInForm({ date, days, emotions, activities, checkInDraft, onClose }) {
+// Emotions and tags are typed in; new ones are added as they are picked. Settings renames, merges and deletes them.
+function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
   const { draft, isEditing, addedOptions, update, addOption, save } = checkInDraft;
 
   return (
@@ -272,13 +304,13 @@ function CheckInForm({ date, days, emotions, activities, checkInDraft, onClose }
         onAdd={(name) => addOption('emotions', name)}
       />
       <OptionPicker
-        title="Activities"
-        singular="activity"
-        options={[...activities, ...addedOptions.activities]}
-        pickCounts={countPicks(days, 'activities')}
-        pickedIds={draft.activities}
-        onChange={(ids) => update({ activities: ids })}
-        onAdd={(name) => addOption('activities', name)}
+        title="Tags"
+        singular="tag"
+        options={[...tags, ...addedOptions.tags]}
+        pickCounts={countPicks(days, 'tags')}
+        pickedIds={draft.tags}
+        onChange={(ids) => update({ tags: ids })}
+        onAdd={(name) => addOption('tags', name)}
       />
 
       <textarea rows={4} placeholder="A note about this moment (optional)" value={draft.note} onChange={(e) => update({ note: e.target.value })} />
@@ -310,15 +342,87 @@ function HabitDoneEntry({ done, isOpen, onToggle, onTimeChange }) {
   );
 }
 
-// The emotions a check-in picked, then its activities: "tired, calm · work".
-function PickedNames({ checkIn, emotions, activities }) {
+// An activity done is one line like a habit done, with its note after the name.
+function ActivityDoneEntry({ done, isOpen, onToggle, onChange, onDelete }) {
+  return (
+    <li className={`activity-done ${isOpen ? 'is-open' : ''}`}>
+      <button className="entry-body" onClick={onToggle} aria-expanded={isOpen}>
+        <span className="entry-time">{done.time}</span>
+        <span className="activity-mark" aria-hidden="true">◆</span>
+        <span className="activity-name">{done.activity.name}</span>
+        {done.note && !isOpen && <span className="check-in-note">{done.note}</span>}
+      </button>
+      {isOpen && (
+        <div className="activity-done-edit">
+          <textarea
+            rows={2}
+            placeholder="A note (optional)"
+            value={done.note}
+            onChange={(e) => onChange({ note: e.target.value })}
+            onBlur={() => done.note !== done.note.trim() && onChange({ note: done.note.trim() })}
+            aria-label="Note"
+          />
+          <div className="check-in-actions">
+            <input type="time" value={done.time} onChange={(e) => e.target.value && onChange({ time: e.target.value })} aria-label="Done at" />
+            <button onClick={onDelete}>Delete</button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+// Logs one activity, picked or typed in. A new activity logged today with its time untouched gets the time it is logged at.
+function ActivityForm({ activities, days, isToday, onLog, onCancel }) {
+  const [activityId, setActivityId] = useState(null);
+  const [addedActivity, setAddedActivity] = useState(null);
+  const [time, setTime] = useState(isToday ? null : PAST_DAY_TIME);
+  const [note, setNote] = useState('');
+  const options = addedActivity ? [...activities, addedActivity] : activities;
+  const isAddedActivityPicked = addedActivity !== null && addedActivity.id === activityId;
+
+  function addActivity(name) {
+    const activity = { id: newId(), name, archived: false };
+    setAddedActivity(activity);
+    setActivityId(activity.id);
+  }
+
+  function log() {
+    onLog({ id: newId(), activityId, time: time ?? nowTime(), note: note.trim() }, isAddedActivityPicked ? [addedActivity] : []);
+  }
+
+  return (
+    <div className="activity-form">
+      <OptionPicker
+        title="Activity"
+        singular="activity"
+        options={options}
+        pickCounts={countActivitiesDone(days)}
+        pickedIds={activityId ? [activityId] : []}
+        onChange={(ids) => setActivityId(ids.at(-1) ?? null)}
+        onAdd={addActivity}
+      />
+      <div className="activity-form-row">
+        <input type="time" className="time-input" value={time ?? nowTime()} onChange={(e) => e.target.value && setTime(e.target.value)} aria-label="Time" />
+        <input placeholder="A note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+      </div>
+      <div className="form-actions">
+        <button className="primary" disabled={activityId === null} onClick={log}>Log activity</button>
+        <button onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// The emotions a check-in picked, then its tags: "tired, calm · migraine".
+function PickedNames({ checkIn, emotions, tags }) {
   const namesOf = (pickedIds, options) => pickedIds.map((id) => options.find((option) => option.id === id)?.name);
-  const groups = [namesOf(checkIn.emotions, emotions), namesOf(checkIn.activities, activities)].filter((names) => names.length > 0);
+  const groups = [namesOf(checkIn.emotions, emotions), namesOf(checkIn.tags, tags)].filter((names) => names.length > 0);
   if (groups.length === 0) return null;
   return <span className="check-in-options">{groups.map((names) => names.join(', ')).join(' · ')}</span>;
 }
 
-// A box to type emotions or activities into, with the picked ones as chips inside it.
+// A box to type emotions, tags or an activity into, with the picked ones as chips inside it.
 // Under it, the most picked ones to click, or while typing the ones that match; Tab completes the first match and Enter picks.
 // A name not seen before is added with `onAdd`.
 function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChange, onAdd }) {
@@ -385,7 +489,7 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
 
 const SUGGESTION_COUNT = 12;
 
-// With nothing typed, the most picked emotions or activities; otherwise those starting with the typed name, then those containing it.
+// With nothing typed, the most picked options; otherwise those starting with the typed name, then those containing it.
 // Archived and already picked ones are left out.
 function suggestOptions(options, pickedIds, pickCounts, typedName) {
   const offered = options

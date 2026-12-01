@@ -207,7 +207,7 @@ button.primary:disabled { opacity: 0.8; background: transparent; color: var(--ac
 .daily-log h2 { margin-top: 0; }
 /* The entries take the log's spare height, so New check-in sits in its bottom right corner. */
 .daily-log > .empty { flex: 1; }
-.daily-log-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.daily-log-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .daily-log-actions button { border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; }
 /* Filling the log's height, the entries keep their own size and pack at the top. */
 .daily-log .entry-list { flex: 1; min-height: 0; align-content: start; margin: 0; position: relative; overflow-y: auto; overscroll-behavior: contain; }
@@ -224,6 +224,22 @@ button.primary:disabled { opacity: 0.8; background: transparent; color: var(--ac
 .habit-done .habit-check { color: var(--accent); }
 /* A tick saved before times were kept has none; the gap keeps its check in line with the others. */
 .habit-done .entry-time { min-width: 5ch; }
+/* An activity done reads like a habit done, with its note trailing after the name on one line until opened. */
+.activity-done { display: grid; border-radius: 8px; }
+.activity-done .entry-body { background: none; flex-wrap: nowrap; overflow: hidden; }
+.activity-done .entry-body:hover, .activity-done.is-open { background: var(--raised); }
+.activity-done .entry-time { min-width: 5ch; }
+.activity-mark { color: var(--accent); font-size: 0.7rem; }
+.activity-name { white-space: nowrap; }
+.activity-done .check-in-note { flex: 1 1 0; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-done-edit { display: grid; gap: 4px; padding: 0 6px 6px; }
+.activity-done-edit .check-in-actions { align-items: center; padding: 0; }
+.activity-done-edit input { padding: 2px 6px; font-size: 0.85rem; }
+.activity-form { display: grid; gap: 8px; margin-top: 12px; }
+.activity-form fieldset { margin: 0; }
+.activity-form-row { display: flex; gap: 8px; }
+.activity-form-row input:not(.time-input) { flex: 1; min-width: 0; }
+.activity-form .form-actions { justify-content: flex-end; margin-top: 0; }
 .check-in { display: grid; gap: 4px; border-radius: 8px; }
 .check-in.is-editing { outline: 1px solid var(--accent); }
 /* A closed check-in is one line; opening it shows everything. */

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { formatShort } from './dates.js';
 import { searchWriting } from './search.js';
 
-// Finds check-in notes, gratitudes and successes containing the typed text. Picking one opens its day.
+// Finds check-in and activity notes, gratitudes and successes containing the typed text. Picking one opens its day.
 export default function Search({ days, onSelect }) {
   const [query, setQuery] = useState('');
   const matches = searchWriting(days, query);

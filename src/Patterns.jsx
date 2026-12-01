@@ -4,11 +4,12 @@ import { formatShort } from './dates.js';
 import {
   MIN_DAYS_TO_COMPARE,
   TIMEFRAMES,
+  compareMoodByActivity,
   compareMoodByHabit,
   countEmotions,
   isNeutralMood,
   medianMoodOn,
-  moodByActivity,
+  moodByTag,
   periodsEnding,
   timeframeDayCount,
 } from './insights.js';
@@ -64,9 +65,10 @@ export default function Patterns({ data, today, onSelect }) {
   const dayCount = timeframeDayCount(timeframe, days, today);
   const periods = periodsEnding(today, dayCount);
   const activeHabits = habits.filter((habit) => !habit.archived);
-  const comparisons = compareMoodByHabit(days, habits, periods[0][0]);
+  const habitComparisons = compareMoodByHabit(days, habits, periods[0][0]);
+  const activityComparisons = compareMoodByActivity(days, data.activities, periods[0][0]);
   const emotions = countEmotions(days, data.emotions, today, dayCount);
-  const activities = moodByActivity(days, data.activities, today, dayCount);
+  const tags = moodByTag(days, data.tags, today, dayCount);
   const hasAnything = Object.keys(days).length > 0;
   const tickEvery = Math.ceil(periods.length / TICKS_SHOWN);
 
@@ -110,20 +112,19 @@ export default function Patterns({ data, today, onSelect }) {
             ))}
           </div>
 
-          {comparisons.length > 0 && (
+          {habitComparisons.length > 0 && (
             <>
               <h3>Mood and habits</h3>
               <p className="subheading">Average mood on days you did each habit versus days you didn't, since you first did it in this timeframe.</p>
-              <table className="comparison">
-                <thead>
-                  <tr><th>Habit</th><th>Done</th><th>Mood when done</th><th>Mood when not</th><th /></tr>
-                </thead>
-                <tbody>
-                  {comparisons.map((comparison) => (
-                    <ComparisonRow key={comparison.habit.id} comparison={comparison} />
-                  ))}
-                </tbody>
-              </table>
+              <ComparisonTable heading="Habit" rows={habitComparisons.map((comparison) => ({ ...comparison, id: comparison.habit.id, name: comparison.habit.name }))} />
+            </>
+          )}
+
+          {activityComparisons.length > 0 && (
+            <>
+              <h3>Mood and activities</h3>
+              <p className="subheading">Average mood on days you did each activity versus days you didn't, since you first did it in this timeframe.</p>
+              <ComparisonTable heading="Activity" rows={activityComparisons.map((comparison) => ({ ...comparison, id: comparison.activity.id, name: comparison.activity.name }))} />
             </>
           )}
 
@@ -140,17 +141,17 @@ export default function Patterns({ data, today, onSelect }) {
             </div>
           )}
 
-          <h3>Mood and activities</h3>
-          {activities.length === 0 ? (
-            <p className="empty">No activities picked in check-ins yet.</p>
+          <h3>Mood and tags</h3>
+          {tags.length === 0 ? (
+            <p className="empty">No tags picked in check-ins yet.</p>
           ) : (
             <>
-              <p className="subheading">Average mood of the check-ins you picked each activity in.</p>
+              <p className="subheading">Average mood of the check-ins you picked each tag in.</p>
               <div className="chips">
-                {activities.map(({ activity, count, averageMood }) => (
-                  <span key={activity.id} className="chip static">
+                {tags.map(({ tag, count, averageMood }) => (
+                  <span key={tag.id} className="chip static">
                     <span className={`mood-dot mood-${Math.round(averageMood)}`} />
-                    {activity.name} <span className="count">{averageMood.toFixed(1)} · {count}×</span>
+                    {tag.name} <span className="count">{averageMood.toFixed(1)} · {count}×</span>
                   </span>
                 ))}
               </div>
@@ -203,12 +204,28 @@ function PatternCell({ dates, className, style, description, onHover, onSelect }
   );
 }
 
+// One row per habit or activity, by its name, comparing mood on days it was done and not.
+function ComparisonTable({ heading, rows }) {
+  return (
+    <table className="comparison">
+      <thead>
+        <tr><th>{heading}</th><th>Done</th><th>Mood when done</th><th>Mood when not</th><th /></tr>
+      </thead>
+      <tbody>
+        {rows.map((comparison) => (
+          <ComparisonRow key={comparison.id} comparison={comparison} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function ComparisonRow({ comparison }) {
-  const { habit, doneCount, skippedCount, moodWhenDone, moodWhenSkipped, hasEnoughDays } = comparison;
+  const { name, doneCount, skippedCount, moodWhenDone, moodWhenSkipped, hasEnoughDays } = comparison;
   const difference = hasEnoughDays ? moodWhenDone - moodWhenSkipped : null;
   return (
     <tr>
-      <td>{habit.name}</td>
+      <td>{name}</td>
       <td>{plural(doneCount, 'day')}</td>
       <td>{moodWhenDone === null ? '-' : moodWhenDone.toFixed(1)}</td>
       <td>{moodWhenSkipped === null ? '-' : moodWhenSkipped.toFixed(1)}</td>

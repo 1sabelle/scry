@@ -1,7 +1,7 @@
 import { addDays, daysBetween } from './dates.js';
-import { EMPTY_DAY, averageMood, isHabitDone } from './days.js';
+import { EMPTY_DAY, averageMood, isActivityDone, isHabitDone } from './days.js';
 
-// Fewer days than this on either side and a mood comparison says more about chance than the habit.
+// Fewer days than this on either side and a mood comparison says more about chance than the habit or activity.
 export const MIN_DAYS_TO_COMPARE = 3;
 
 // The timeframes patterns can be viewed over, ending today. All time has no fixed length.
@@ -60,9 +60,6 @@ export function streakEnding(days, today, isKept) {
   return streak;
 }
 
-// For each active habit: the average mood on days it was done versus days it was not.
-// Only days with a check-in from `since` on count, starting from the first day the habit
-// was done, so days before you started a habit don't count against it.
 // How often a habit is done: the share of days it was done since the first day it was, up to today,
 // and how many days of today's month it was done. A habit never done has no share.
 export function habitFrequency(days, habitId, today) {
@@ -77,30 +74,41 @@ export function habitFrequency(days, habitId, today) {
   };
 }
 
+// For each active habit: the average mood on days it was done versus days it was not.
+// Only days with a check-in from `since` on count, starting from the first day the habit
+// was done, so days before you started a habit don't count against it.
 export function compareMoodByHabit(days, habits, since) {
-  const datesWithMood = Object.keys(days).filter((date) => date >= since && averageMood(days[date]) !== null).sort();
   return habits
     .filter((habit) => !habit.archived)
-    .map((habit) => {
-      const firstDoneOn = datesWithMood.find((date) => isHabitDone(days[date], habit.id));
-      const comparedDates = firstDoneOn ? datesWithMood.filter((date) => date >= firstDoneOn) : [];
-      const doneMoods = [];
-      const skippedMoods = [];
-      for (const date of comparedDates) {
-        const mood = averageMood(days[date]);
-        if (isHabitDone(days[date], habit.id)) doneMoods.push(mood);
-        else skippedMoods.push(mood);
-      }
-      const hasEnoughDays = doneMoods.length >= MIN_DAYS_TO_COMPARE && skippedMoods.length >= MIN_DAYS_TO_COMPARE;
-      return {
-        habit,
-        doneCount: doneMoods.length,
-        skippedCount: skippedMoods.length,
-        moodWhenDone: mean(doneMoods),
-        moodWhenSkipped: mean(skippedMoods),
-        hasEnoughDays,
-      };
-    });
+    .map((habit) => ({ habit, ...compareMoodWhenDone(days, since, (day) => isHabitDone(day, habit.id)) }));
+}
+
+// The same comparison for each active activity done at least once from `since` on.
+export function compareMoodByActivity(days, activities, since) {
+  return activities
+    .filter((activity) => !activity.archived)
+    .map((activity) => ({ activity, ...compareMoodWhenDone(days, since, (day) => isActivityDone(day, activity.id)) }))
+    .filter((comparison) => comparison.doneCount > 0);
+}
+
+function compareMoodWhenDone(days, since, isDoneOn) {
+  const datesWithMood = Object.keys(days).filter((date) => date >= since && averageMood(days[date]) !== null).sort();
+  const firstDoneOn = datesWithMood.find((date) => isDoneOn(days[date]));
+  const comparedDates = firstDoneOn ? datesWithMood.filter((date) => date >= firstDoneOn) : [];
+  const doneMoods = [];
+  const skippedMoods = [];
+  for (const date of comparedDates) {
+    const mood = averageMood(days[date]);
+    if (isDoneOn(days[date])) doneMoods.push(mood);
+    else skippedMoods.push(mood);
+  }
+  return {
+    doneCount: doneMoods.length,
+    skippedCount: skippedMoods.length,
+    moodWhenDone: mean(doneMoods),
+    moodWhenSkipped: mean(skippedMoods),
+    hasEnoughDays: doneMoods.length >= MIN_DAYS_TO_COMPARE && skippedMoods.length >= MIN_DAYS_TO_COMPARE,
+  };
 }
 
 // How often each emotion was picked in check-ins over the `dayCount` days ending `today`, most frequent first.
@@ -117,18 +125,18 @@ export function countEmotions(days, emotions, today, dayCount) {
     .sort((a, b) => b.count - a.count);
 }
 
-// For each activity picked in check-ins over the `dayCount` days ending `today`: how often,
+// For each tag picked in check-ins over the `dayCount` days ending `today`: how often,
 // and the average mood of those check-ins. Most picked first.
-export function moodByActivity(days, activities, today, dayCount) {
-  const moodsByActivityId = new Map();
+export function moodByTag(days, tags, today, dayCount) {
+  const moodsByTagId = new Map();
   for (let i = 0; i < dayCount; i++) {
     for (const checkIn of days[addDays(today, -i)]?.checkIns ?? []) {
-      for (const activityId of checkIn.activities) moodsByActivityId.set(activityId, [...(moodsByActivityId.get(activityId) ?? []), checkIn.mood]);
+      for (const tagId of checkIn.tags) moodsByTagId.set(tagId, [...(moodsByTagId.get(tagId) ?? []), checkIn.mood]);
     }
   }
-  return activities
-    .filter((activity) => moodsByActivityId.has(activity.id))
-    .map((activity) => ({ activity, count: moodsByActivityId.get(activity.id).length, averageMood: mean(moodsByActivityId.get(activity.id)) }))
+  return tags
+    .filter((tag) => moodsByTagId.has(tag.id))
+    .map((tag) => ({ tag, count: moodsByTagId.get(tag.id).length, averageMood: mean(moodsByTagId.get(tag.id)) }))
     .sort((a, b) => b.count - a.count);
 }
 

@@ -41,7 +41,7 @@ describe('findOptionByName', () => {
 
 describe('countPicks', () => {
   it('counts each check-in that picked an option', () => {
-    const checkIn = (emotions) => ({ emotions, activities: [] });
+    const checkIn = (emotions) => ({ emotions, tags: [] });
     const days = { '2026-11-01': { checkIns: [checkIn(['a', 'b']), checkIn(['a'])] }, '2026-11-02': { checkIns: [checkIn(['a'])] } };
     expect(countPicks(days, 'emotions')).toEqual(new Map([['a', 3], ['b', 1]]));
   });

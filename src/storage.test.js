@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ACTIVITIES, DEFAULT_EMOTIONS } from './days.js';
+import { DEFAULT_EMOTIONS, DEFAULT_TAGS } from './days.js';
 import { parseData } from './storage.js';
 
 const habit = { id: 'h1', name: 'Walk', archived: false };
@@ -18,10 +18,12 @@ describe('parseData', () => {
     expect(errors).toEqual([]);
     expect(data.habits).toEqual([habit]);
     expect(data.dayStartTime).toBe('00:00');
-    expect(data.activities).toEqual(DEFAULT_ACTIVITIES);
+    expect(data.tags).toEqual(DEFAULT_TAGS);
+    expect(data.activities).toEqual([]);
     expect(data.days['2026-11-20']).toEqual({
-      checkIns: [{ id: 'c1', time: '08:30', mood: 4, emotions: [], activities: [], note: '' }],
+      checkIns: [{ id: 'c1', time: '08:30', mood: 4, emotions: [], tags: [], note: '' }],
       habitsDone: [{ habitId: 'h1', time: null }],
+      activitiesDone: [],
       gratitude: '',
       success: '',
     });
@@ -40,9 +42,10 @@ describe('parseData', () => {
     expect(data).toEqual({
       habits: [habit],
       emotions: DEFAULT_EMOTIONS,
-      activities: DEFAULT_ACTIVITIES,
+      tags: DEFAULT_TAGS,
+      activities: [],
       dayStartTime: '00:00',
-      days: { '2026-11-20': { checkIns: [], habitsDone: [{ habitId: 'h1', time: null }], gratitude: '', success: '' } },
+      days: { '2026-11-20': { checkIns: [], habitsDone: [{ habitId: 'h1', time: null }], activitiesDone: [], gratitude: '', success: '' } },
     });
   });
 
@@ -89,22 +92,65 @@ describe('parseData', () => {
     expect(data.days['2026-11-20'].checkIns.map((checkIn) => checkIn.id)).toEqual(['c1']);
   });
 
-  it('keeps a day that only has a gratitude, and checks activities and the start of day', () => {
+  it('keeps a day that only has a gratitude, and checks tags and the start of day', () => {
     const { data, errors } = parseData({
       dayStartTime: '4am',
-      activities: [{ id: 'a1', name: 'climbing' }],
+      tags: [{ id: 't1', name: 'migraine' }],
       days: {
         '2026-11-20': { gratitude: 'Sunshine', success: 7 },
-        '2026-11-21': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, activities: ['a1', 'work'] }] },
+        '2026-11-21': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, tags: ['t1', 'work'] }] },
       },
     });
     expect(errors).toEqual([
       'dayStartTime: "4am" is not a time in HH:MM format, so the day starts at 00:00.',
       '2026-11-20: success "7" is not text.',
-      '2026-11-21 checkIns[0]: activity "work" is not the id of an activity.',
+      '2026-11-21 checkIns[0]: tag "work" is not the id of a tag.',
     ]);
     expect(data.dayStartTime).toBe('00:00');
-    expect(data.days).toEqual({ '2026-11-20': { checkIns: [], habitsDone: [], gratitude: 'Sunshine', success: '' } });
+    expect(data.days).toEqual({ '2026-11-20': { checkIns: [], habitsDone: [], activitiesDone: [], gratitude: 'Sunshine', success: '' } });
+  });
+
+  it('turns the activities of data saved before tags existed into tags', () => {
+    const { data, errors } = parseData({
+      activities: [{ id: 'a1', name: 'med familj' }],
+      days: { '2026-11-20': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, activities: ['a1'] }] } },
+    });
+    expect(errors).toEqual([]);
+    expect(data.tags).toEqual([{ id: 'a1', name: 'med familj', archived: false }]);
+    expect(data.activities).toEqual([]);
+    expect(data.days['2026-11-20'].checkIns[0].tags).toEqual(['a1']);
+  });
+
+  it('gives data saved before activities were editable the default tags', () => {
+    const { data, errors } = parseData({ days: { '2026-11-20': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, activities: ['work'] }] } } });
+    expect(errors).toEqual([]);
+    expect(data.tags).toEqual(DEFAULT_TAGS);
+    expect(data.days['2026-11-20'].checkIns[0].tags).toEqual(['work']);
+  });
+
+  it('keeps the valid activities done and reports the rest', () => {
+    const { data, errors } = parseData({
+      tags: [],
+      activities: [{ id: 'a1', name: 'reading' }],
+      days: {
+        '2026-11-20': {
+          activitiesDone: [
+            { id: 'd1', activityId: 'a1', time: '21:00', note: 'A chapter' },
+            { id: 'd2', activityId: 'a1', time: '22:15' },
+            { id: 'd3', activityId: 'gone', time: '9pm', note: 4 },
+          ],
+        },
+      },
+    });
+    expect(errors).toEqual([
+      '2026-11-20 activitiesDone[2]: activity "gone" is not the id of an activity.',
+      '2026-11-20 activitiesDone[2]: time "9pm" is not a time in HH:MM format.',
+      '2026-11-20 activitiesDone[2]: note "4" is not text.',
+    ]);
+    expect(data.days['2026-11-20'].activitiesDone).toEqual([
+      { id: 'd1', activityId: 'a1', time: '21:00', note: 'A chapter' },
+      { id: 'd2', activityId: 'a1', time: '22:15', note: '' },
+    ]);
   });
 
   it('drops days left with nothing valid', () => {

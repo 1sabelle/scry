@@ -26,7 +26,7 @@ export default function App() {
     setData((current) => ({
       ...current,
       emotions: [...current.emotions, ...addedOptions.emotions],
-      activities: [...current.activities, ...addedOptions.activities],
+      tags: [...current.tags, ...addedOptions.tags],
     }));
     updateSelectedDay({ checkIns });
   });
@@ -66,12 +66,19 @@ export default function App() {
           key={selectedDate}
           date={selectedDate}
           day={selectedDay}
+          days={data.days}
+          isToday={isToday}
           habits={data.habits}
           emotions={data.emotions}
+          tags={data.tags}
           activities={data.activities}
           dayStartTime={data.dayStartTime}
           checkInDraft={checkInDraft}
           onHabitsDoneChange={(habitsDone) => updateSelectedDay({ habitsDone })}
+          onActivitiesDoneChange={(activitiesDone, addedActivities) => {
+            setData((current) => ({ ...current, activities: [...current.activities, ...addedActivities] }));
+            updateSelectedDay({ activitiesDone });
+          }}
         />
         <section className="day-panel">
           <h2>
@@ -90,7 +97,7 @@ export default function App() {
           </div>
         </section>
       </main>
-      <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} activities={data.activities} checkInDraft={checkInDraft} />
+      <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} tags={data.tags} checkInDraft={checkInDraft} />
       <Patterns data={data} today={today} onSelect={setSelectedDate} />
       <Settings data={data} onReplace={setData} />
       <footer>Everything stays in this browser. Nothing is sent anywhere.</footer>

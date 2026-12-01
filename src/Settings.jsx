@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
+import { countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
 import { todayIso } from './dates.js';
 import { parseData } from './storage.js';
 
 // A habit's name may be cleared while typing; one left empty gets this name so it stays valid.
-// Emotions and activities get "unnamed emotion" and "unnamed activity" the same way.
+// Emotions, tags and activities get "unnamed emotion", "unnamed tag" and "unnamed activity" the same way.
 const UNNAMED_HABIT = 'Unnamed habit';
 
 export default function Settings({ data, onReplace }) {
@@ -12,8 +12,9 @@ export default function Settings({ data, onReplace }) {
     <details className="settings">
       <summary>Settings and data</summary>
       <HabitSettings data={data} onReplace={onReplace} />
-      <OptionSettings data={data} onReplace={onReplace} title="Emotions" optionsField="emotions" singular="emotion" />
-      <OptionSettings data={data} onReplace={onReplace} title="Activities" optionsField="activities" singular="activity" />
+      <OptionSettings data={data} onReplace={onReplace} title="Activities" optionsField="activities" singular="activity" usage={ACTIVITIES_DONE} />
+      <OptionSettings data={data} onReplace={onReplace} title="Emotions" optionsField="emotions" singular="emotion" usage={pickedInCheckIns('emotions')} />
+      <OptionSettings data={data} onReplace={onReplace} title="Tags" optionsField="tags" singular="tag" usage={pickedInCheckIns('tags')} />
       <DayStartSettings data={data} onReplace={onReplace} />
       <DataSettings data={data} onReplace={onReplace} />
     </details>
@@ -64,11 +65,32 @@ function HabitSettings({ data, onReplace }) {
   );
 }
 
-// The emotions or activities a check-in can pick, kept in `data[optionsField]` and in each check-in's field of the same name.
-// New ones are added by typing them in a check-in.
-function OptionSettings({ data, onReplace, title, optionsField, singular }) {
+// Where an option is used: the emotions and tags each check-in picked, or the activities done each day.
+// `replaceUses(days, replaceIds)` passes every use's ids through `replaceIds`; an id it leaves out is no longer used there.
+function pickedInCheckIns(optionsField) {
+  return {
+    howAdded: 'typing them in a check-in',
+    uses: 'check-ins',
+    countUses: (days) => countPicks(days, optionsField),
+    replaceUses: (days, replaceIds) => replacePicks(days, optionsField, replaceIds),
+    describeDeletion: (count) => `remove it from ${count} check-ins`,
+    describeCount: (count) => (count === 1 ? 'Picked in 1 check-in' : `Picked in ${count} check-ins`),
+  };
+}
+
+const ACTIVITIES_DONE = {
+  howAdded: 'logging them in the daily log',
+  uses: 'logged activities',
+  countUses: countActivitiesDone,
+  replaceUses: replaceActivitiesDone,
+  describeDeletion: (count) => `its ${count} logged activities`,
+  describeCount: (count) => (count === 1 ? 'Logged once' : `Logged ${count} times`),
+};
+
+// The emotions, tags or activities kept in `data[optionsField]`, used as `usage` describes.
+function OptionSettings({ data, onReplace, title, optionsField, singular, usage }) {
   const options = data[optionsField];
-  const pickedCounts = countPicks(data.days, optionsField);
+  const useCounts = usage.countUses(data.days);
   const updateOption = (id, change) =>
     onReplace({ ...data, [optionsField]: options.map((option) => (option.id === id ? { ...option, ...change } : option)) });
 
@@ -77,22 +99,22 @@ function OptionSettings({ data, onReplace, title, optionsField, singular }) {
     const name = normaliseOptionName(option.name);
     if (!name) return updateOption(option.id, { name: `unnamed ${singular}` });
     const namesake = findOptionByName(options.filter((other) => other.id !== option.id), name);
-    const pickedCount = pickedCounts.get(option.id) ?? 0;
-    if (namesake && confirm(`Merge into the existing "${namesake.name}"? Its ${pickedCount} check-ins will use "${namesake.name}" instead.`))
+    const useCount = useCounts.get(option.id) ?? 0;
+    if (namesake && confirm(`Merge into the existing "${namesake.name}"? Its ${useCount} ${usage.uses} will use "${namesake.name}" instead.`))
       return mergeOption(option, namesake);
     updateOption(option.id, { name });
   }
 
   function mergeOption(option, namesake) {
-    const days = replacePicks(data.days, optionsField, (ids) => [...new Set(ids.map((id) => (id === option.id ? namesake.id : id)))]);
+    const days = usage.replaceUses(data.days, (ids) => [...new Set(ids.map((id) => (id === option.id ? namesake.id : id)))]);
     onReplace({ ...data, [optionsField]: options.filter((o) => o.id !== option.id), days });
   }
 
-  // Deleting an option also removes it from every check-in it was picked in. Archiving keeps that history.
+  // Deleting an option also removes it from everywhere it was used. Archiving keeps that history.
   function deleteOption(option) {
-    const pickedCount = pickedCounts.get(option.id) ?? 0;
-    if (!confirm(`Delete "${option.name}" and remove it from ${pickedCount} check-ins? Archive it instead to keep the history.`)) return;
-    const days = replacePicks(data.days, optionsField, (ids) => ids.filter((id) => id !== option.id));
+    const useCount = useCounts.get(option.id) ?? 0;
+    if (!confirm(`Delete "${option.name}" and ${usage.describeDeletion(useCount)}? Archive it instead to keep the history.`)) return;
+    const days = usage.replaceUses(data.days, (ids) => ids.filter((id) => id !== option.id));
     onReplace({ ...data, [optionsField]: options.filter((o) => o.id !== option.id), days });
   }
 
@@ -100,7 +122,7 @@ function OptionSettings({ data, onReplace, title, optionsField, singular }) {
     <details className="settings-group" open>
       <summary>{title}</summary>
       <p className="hint">
-        New {title.toLowerCase()} are added by typing them in a check-in. Renaming {article(singular)} {singular} renames it in past check-ins too, and
+        New {title.toLowerCase()} are added by {usage.howAdded}. Renaming {article(singular)} {singular} renames it in past {usage.uses} too, and
         giving it the name of another merges the two.
       </p>
       {options.map((option) => (
@@ -113,7 +135,7 @@ function OptionSettings({ data, onReplace, title, optionsField, singular }) {
           />
           <button onClick={() => updateOption(option.id, { archived: !option.archived })}>{option.archived ? 'Restore' : 'Archive'}</button>
           <button onClick={() => deleteOption(option)}>Delete</button>
-          <PickedCount count={pickedCounts.get(option.id) ?? 0} />
+          <UseCount description={usage.describeCount(useCounts.get(option.id) ?? 0)} count={useCounts.get(option.id) ?? 0} />
         </div>
       ))}
     </details>
@@ -128,8 +150,15 @@ function replacePicks(days, optionsField, replace) {
   return replaced;
 }
 
-function PickedCount({ count }) {
-  const description = count === 1 ? 'Picked in 1 check-in' : `Picked in ${count} check-ins`;
+// Every activity done, its activity id passed through `replaceIds`; one whose id is left out is removed.
+function replaceActivitiesDone(days, replaceIds) {
+  const replaced = {};
+  for (const [date, day] of Object.entries(days))
+    replaced[date] = { ...day, activitiesDone: day.activitiesDone.flatMap((done) => replaceIds([done.activityId]).map((activityId) => ({ ...done, activityId }))) };
+  return replaced;
+}
+
+function UseCount({ count, description }) {
   return <span className="picked-count" title={description} aria-label={description}>{count}</span>;
 }
 

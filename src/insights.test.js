@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   TIMEFRAMES,
   averageMoodOver,
+  compareMoodByActivity,
   compareMoodByHabit,
   habitFrequency,
   countEmotions,
   isNeutralMood,
   medianMoodOn,
-  moodByActivity,
+  moodByTag,
   periodsEnding,
   streakEnding,
   timeframeDayCount,
@@ -15,8 +16,14 @@ import {
 
 const walk = { id: 'walk', name: 'Walk', archived: false };
 
-function day(mood, habitsDone = [], emotions = [], activities = []) {
-  return { checkIns: [{ id: `c${mood}`, time: '12:00', mood, emotions, activities, note: '' }], habitsDone: habitsDone.map((habitId) => ({ habitId, time: '12:00' })), gratitude: '', success: '' };
+function day(mood, habitsDone = [], emotions = [], tags = [], activitiesDone = []) {
+  return {
+    checkIns: [{ id: `c${mood}`, time: '12:00', mood, emotions, tags, note: '' }],
+    habitsDone: habitsDone.map((habitId) => ({ habitId, time: '12:00' })),
+    activitiesDone: activitiesDone.map((activityId) => ({ id: `${activityId}-done`, activityId, time: '12:00', note: '' })),
+    gratitude: '',
+    success: '',
+  };
 }
 
 describe('compareMoodByHabit', () => {
@@ -47,6 +54,24 @@ describe('compareMoodByHabit', () => {
 
   it('leaves out archived habits', () => {
     expect(compareMoodByHabit({}, [{ ...walk, archived: true }], '2026-01-01')).toEqual([]);
+  });
+});
+
+describe('compareMoodByActivity', () => {
+  const reading = { id: 'reading', name: 'reading', archived: false };
+
+  it('compares mood on days with and without the activity, from the first day it was done', () => {
+    const days = {
+      '2026-11-01': day(1),
+      '2026-11-02': day(5, [], [], [], ['reading', 'reading']),
+      '2026-11-03': day(2),
+    };
+    const [comparison] = compareMoodByActivity(days, [reading], '2026-01-01');
+    expect(comparison).toMatchObject({ activity: reading, doneCount: 1, skippedCount: 1, moodWhenDone: 5, moodWhenSkipped: 2, hasEnoughDays: false });
+  });
+
+  it('leaves out activities not done in the timeframe', () => {
+    expect(compareMoodByActivity({ '2026-11-01': day(3, [], [], [], ['reading']) }, [reading], '2026-11-02')).toEqual([]);
   });
 });
 
@@ -133,8 +158,8 @@ describe('streakEnding', () => {
   });
 });
 
-describe('moodByActivity', () => {
-  it('averages the mood of check-ins with each activity, most picked first', () => {
+describe('moodByTag', () => {
+  it('averages the mood of check-ins with each tag, most picked first', () => {
     const work = { id: 'work', name: 'work', archived: false };
     const friends = { id: 'friends', name: 'friends', archived: false };
     const reading = { id: 'reading', name: 'reading', archived: false };
@@ -143,9 +168,9 @@ describe('moodByActivity', () => {
       '2026-11-25': day(2, [], [], ['work']),
       '2026-11-01': day(1, [], [], ['reading']),
     };
-    expect(moodByActivity(days, [work, friends, reading], '2026-11-26', 7)).toEqual([
-      { activity: work, count: 2, averageMood: 3 },
-      { activity: friends, count: 1, averageMood: 4 },
+    expect(moodByTag(days, [work, friends, reading], '2026-11-26', 7)).toEqual([
+      { tag: work, count: 2, averageMood: 3 },
+      { tag: friends, count: 1, averageMood: 4 },
     ]);
   });
 });

@@ -15,14 +15,14 @@ export default function Settings({ data, onReplace, sync, startSyncSetup }) {
   return (
     <details className="settings" open={startSyncSetup || undefined}>
       <summary>Settings and data</summary>
+      <div className="settings-group">
+        <SyncSettings sync={sync} startSetup={startSyncSetup} />
+      </div>
       <HabitSettings data={data} onReplace={onReplace} />
       <OptionSettings data={data} onReplace={onReplace} title="Activities" optionsField="activities" singular="activity" usage={ACTIVITIES_DONE} />
       <OptionSettings data={data} onReplace={onReplace} title="Emotions" optionsField="emotions" singular="emotion" usage={pickedInCheckIns('emotions')} />
       <OptionSettings data={data} onReplace={onReplace} title="Tags" optionsField="tags" singular="tag" usage={pickedInCheckIns('tags')} />
       <DayStartSettings data={data} onReplace={onReplace} />
-      <div className="settings-group">
-        <SyncSettings sync={sync} startSetup={startSyncSetup} />
-      </div>
       <DataSettings data={data} onReplace={onReplace} sync={sync} />
     </details>
   );

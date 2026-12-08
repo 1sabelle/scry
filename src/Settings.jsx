@@ -117,6 +117,15 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
     onReplace({ ...data, [optionsField]: options.filter((o) => o.id !== option.id), days });
   }
 
+  // Clears out every option nothing uses, such as default emotions never picked. Used ones are left alone.
+  const unused = options.filter((option) => !useCounts.has(option.id));
+  function deleteUnused() {
+    const names = unused.map((option) => `"${option.name}"`).join(', ');
+    if (!confirm(`Delete ${unused.length} unused ${title.toLowerCase()}? ${names}`)) return;
+    const unusedIds = new Set(unused.map((option) => option.id));
+    onReplace({ ...data, [optionsField]: options.filter((option) => !unusedIds.has(option.id)) });
+  }
+
   // Deleting an option also removes it from everywhere it was used. Archiving keeps that history.
   function deleteOption(option) {
     const useCount = useCounts.get(option.id) ?? 0;
@@ -145,6 +154,11 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
           <UseCount description={usage.describeCount(useCounts.get(option.id) ?? 0)} count={useCounts.get(option.id) ?? 0} />
         </div>
       ))}
+      <div className="add-row">
+        <button onClick={deleteUnused} disabled={unused.length === 0}>
+          {unused.length === 0 ? `No unused ${title.toLowerCase()}` : `Delete unused (${unused.length})`}
+        </button>
+      </div>
     </details>
   );
 }

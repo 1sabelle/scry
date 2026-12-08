@@ -155,8 +155,12 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
         </div>
       ))}
       <div className="add-row">
-        <button onClick={deleteUnused} disabled={unused.length === 0}>
-          {unused.length === 0 ? `No unused ${title.toLowerCase()}` : `Delete unused (${unused.length})`}
+        <button
+          onClick={deleteUnused}
+          disabled={unused.length === 0}
+          title={unused.length === 0 ? `Every ${singular} is in use` : `Delete the ${title.toLowerCase()} nothing uses`}
+        >
+          {unused.length === 0 ? 'Delete all unused' : `Delete all unused (${unused.length})`}
         </button>
       </div>
     </details>

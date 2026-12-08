@@ -12,8 +12,11 @@ Scry is a place to check in on how you feel, tick off habits and write, then loo
 and see what moves together. It wears *Mirrormere*, the still dark lake where Durin
 looked in and saw a crown of stars. Tide's sister palette.
 
-It runs entirely in your browser. No account, no server, no ads, no one
-peeking. Your data never leaves your device unless you export it yourself.
+It runs in your browser. No ads, no one peeking. Your data stays on your device
+unless you turn on sync, which keeps your devices in step through a small server
+of your own. Everything is encrypted on the device with a passphrase only you
+know before it is sent, so the server stores only ciphertext. Exports are
+encrypted with the same passphrase.
 
 - **Check-ins**: as many per day as you like, each with a mood, emotions and tags from your own lists, and a note
 - **Activities**: log something you did as its own row in the day, with a time and an optional note

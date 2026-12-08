@@ -1,9 +1,17 @@
 import { DEFAULT_EMOTIONS, DEFAULT_TAGS, MOOD_LEVELS, isEmptyDay } from './days.js';
 import { MIDNIGHT, isIsoDate } from './dates.js';
+import { idbDelete, idbGet, idbPut, openDatabase } from './idb.js';
 
+// The data lives in IndexedDB. Before sync it lived in localStorage under STORAGE_KEY; on first load it is moved
+// across, and the old copy is kept under MIGRATED_KEY as a safety net.
 const STORAGE_KEY = 'scry.v1';
+const MIGRATED_KEY = 'scry.v1.migrated';
 const CORRUPT_BACKUP_KEY = 'scry.v1.corrupt';
+const DATABASE = 'scry';
+const STORES = ['data', 'keys'];
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+// The tombstones sync records for removed units: see sync/changes.js.
+const TOMBSTONE_PATTERN = /^((habit|emotion|tag|activity|checkIn|activityDone):.+|habitDone:\d{4}-\d{2}-\d{2}:.+|line:\d{4}-\d{2}-\d{2}:(gratitude|success))$/;
 
 export const EMPTY_DATA = {
   habits: [],
@@ -12,26 +20,89 @@ export const EMPTY_DATA = {
   activities: [],
   dayStartTime: MIDNIGHT,
   days: {},
+  tombstones: {},
 };
 
-export function loadData() {
-  let raw = null;
+let databasePromise = null;
+
+export function openScryDatabase() {
+  databasePromise ??= openDatabase(DATABASE, STORES).catch((error) => {
+    databasePromise = null;
+    throw error;
+  });
+  return databasePromise;
+}
+
+// For tests: forget the open database, so the next call opens a fresh one.
+export function closeScryDatabase() {
+  databasePromise?.then((db) => db.close(), () => {});
+  databasePromise = null;
+}
+
+export async function loadData(storage = globalThis.localStorage) {
+  let db;
   try {
-    raw = localStorage.getItem(STORAGE_KEY);
+    db = await openScryDatabase();
   } catch {
-    return EMPTY_DATA;
+    // No IndexedDB (rare): carry on with localStorage, as before.
+    return loadFromLocalStorage(storage);
   }
-  if (!raw) return EMPTY_DATA;
+  let saved;
+  try {
+    saved = await idbGet(db, 'data', 'current');
+  } catch {
+    // IndexedDB opened but cannot be read (for example a full disk): same as having none.
+    return loadFromLocalStorage(storage);
+  }
+  if (saved !== undefined) {
+    try {
+      return parseData(saved).data;
+    } catch {
+      // Keep the unreadable data aside instead of overwriting it on the next save.
+      await idbPut(db, 'data', 'corrupt', saved).catch(() => {});
+      return EMPTY_DATA;
+    }
+  }
+  return moveFromLocalStorage(db, storage);
+}
+
+async function moveFromLocalStorage(db, storage) {
+  const raw = readItem(storage, STORAGE_KEY);
+  if (raw === null) return EMPTY_DATA;
+  const data = loadFromLocalStorage(storage);
+  if (data === EMPTY_DATA) return EMPTY_DATA;
+  try {
+    await idbPut(db, 'data', 'current', data);
+    const copied = await idbGet(db, 'data', 'current');
+    if (JSON.stringify(copied) !== JSON.stringify(data)) return data;
+    storage.setItem(MIGRATED_KEY, raw);
+    storage.removeItem(STORAGE_KEY);
+  } catch {
+    // The copy failed: localStorage keeps the data, and the next load tries again.
+  }
+  return data;
+}
+
+function loadFromLocalStorage(storage) {
+  const raw = readItem(storage, STORAGE_KEY);
+  if (raw === null) return EMPTY_DATA;
   try {
     return parseData(JSON.parse(raw)).data;
   } catch {
-    // Keep the unreadable data aside instead of overwriting it on the next save.
     try {
-      localStorage.setItem(CORRUPT_BACKUP_KEY, raw);
+      storage.setItem(CORRUPT_BACKUP_KEY, raw);
     } catch {
       /* nothing more we can do */
     }
     return EMPTY_DATA;
+  }
+}
+
+function readItem(storage, key) {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -40,13 +111,32 @@ export function requestPersistentStorage() {
   navigator.storage?.persist?.().catch(() => {});
 }
 
-export function saveData(data) {
+// Resolves true once the data is safely stored.
+export async function saveData(data, storage = globalThis.localStorage) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    await idbPut(await openScryDatabase(), 'data', 'current', data);
     return true;
   } catch {
-    return false;
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
   }
+}
+
+// The sync key for this device: { key, salt }, where key is a CryptoKey that cannot be read out, only used.
+export async function loadSyncKey() {
+  return idbGet(await openScryDatabase(), 'keys', 'sync');
+}
+
+export async function saveSyncKey(syncKey) {
+  await idbPut(await openScryDatabase(), 'keys', 'sync', syncKey);
+}
+
+export async function forgetSyncKey() {
+  await idbDelete(await openScryDatabase(), 'keys', 'sync');
 }
 
 // Validates every entry and reports all problems at once; invalid entries are skipped.
@@ -56,11 +146,11 @@ export function parseData(savedJson) {
   }
   const json = savedJson.tags === undefined ? renameActivitiesToTags(savedJson) : savedJson;
   const errors = [];
-  const habits = parseList(json.habits, 'habits', errors, collectHabitErrors, normalizeHabit);
+  const habits = parseList(json.habits, 'habits', errors, collectHabitErrors, stamped(normalizeHabit));
   // Data saved before emotions or tags became editable has none of them, and starts with the default ones.
-  const emotions = json.emotions === undefined ? DEFAULT_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectOptionErrors, normalizeOption);
-  const tags = json.tags === undefined ? DEFAULT_TAGS : parseList(json.tags, 'tags', errors, collectOptionErrors, normalizeOption);
-  const activities = parseList(json.activities, 'activities', errors, collectOptionErrors, normalizeOption);
+  const emotions = json.emotions === undefined ? DEFAULT_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectOptionErrors, stamped(normalizeOption));
+  const tags = json.tags === undefined ? DEFAULT_TAGS : parseList(json.tags, 'tags', errors, collectOptionErrors, stamped(normalizeOption));
+  const activities = parseList(json.activities, 'activities', errors, collectOptionErrors, stamped(normalizeOption));
   const dayStartTime = parseDayStartTime(json.dayStartTime, errors);
   const habitIds = new Set(habits.map((habit) => habit.id));
   const optionIds = { emotions: idsOf(emotions), tags: idsOf(tags) };
@@ -70,7 +160,33 @@ export function parseData(savedJson) {
     const day = parseDay(date, savedDay, habitIds, optionIds, activityIds, errors);
     if (day && !isEmptyDay(day)) days[date] = day;
   }
-  return { data: { habits, emotions, tags, activities, dayStartTime, days }, errors };
+  const data = { habits, emotions, tags, activities, dayStartTime, days, tombstones: parseTombstones(json.tombstones, errors) };
+  return { data: withUpdatedAt(data, 'dayStartTimeUpdatedAt', json.dayStartTimeUpdatedAt), errors };
+}
+
+// Sync's record of when a unit last changed (milliseconds since 1970). Units saved before sync have none; an
+// invalid one is dropped the same way, so the unit counts as older than any edit.
+function withUpdatedAt(normalized, field, updatedAt) {
+  return Number.isSafeInteger(updatedAt) && updatedAt > 0 ? { ...normalized, [field]: updatedAt } : normalized;
+}
+
+function stamped(normalize) {
+  return (entry) => withUpdatedAt(normalize(entry), 'updatedAt', entry.updatedAt);
+}
+
+function parseTombstones(tombstones, errors) {
+  if (tombstones === undefined) return {};
+  if (!isObject(tombstones)) {
+    errors.push(`tombstones: expected an object, got "${JSON.stringify(tombstones)}".`);
+    return {};
+  }
+  const parsed = {};
+  for (const [key, deletedAt] of Object.entries(tombstones)) {
+    if (!TOMBSTONE_PATTERN.test(key)) errors.push(`tombstones: "${key}" is not something sync records as removed.`);
+    else if (!Number.isSafeInteger(deletedAt) || deletedAt < 0) errors.push(`tombstones: "${key}" has no valid time.`);
+    else parsed[key] = deletedAt;
+  }
+  return parsed;
 }
 
 // Data saved before tags existed called them activities: the list and each check-in's picks become tags,
@@ -158,7 +274,7 @@ function parseDay(date, day, habitIds, optionIds, activityIds, errors) {
     `${date} checkIns`,
     errors,
     (checkIn, where) => collectCheckInErrors(checkIn, where, optionIds),
-    normalizeCheckIn,
+    stamped(normalizeCheckIn),
   );
   const habitsDone = [];
   if (day.habitsDone !== undefined && !Array.isArray(day.habitsDone)) errors.push(`${date}: habitsDone "${day.habitsDone}" is not a list.`);
@@ -171,11 +287,13 @@ function parseDay(date, day, habitIds, optionIds, activityIds, errors) {
     `${date} activitiesDone`,
     errors,
     (done, where) => collectActivityDoneErrors(done, where, activityIds),
-    normalizeActivityDone,
+    stamped(normalizeActivityDone),
   );
   const gratitude = parseOptionalText(day.gratitude, `${date}: gratitude`, errors);
   const success = parseOptionalText(day.success, `${date}: success`, errors);
-  return { checkIns, habitsDone, activitiesDone, gratitude, success };
+  let parsed = { checkIns, habitsDone, activitiesDone, gratitude, success };
+  parsed = withUpdatedAt(parsed, 'gratitudeUpdatedAt', day.gratitudeUpdatedAt);
+  return withUpdatedAt(parsed, 'successUpdatedAt', day.successUpdatedAt);
 }
 
 function collectActivityDoneErrors(done, where, activityIds) {
@@ -204,7 +322,7 @@ function parseHabitDone(savedDone, where, habitIds, errors) {
   if (!habitIds.has(done.habitId)) entryErrors.push(`${where} "${done.habitId}" is not the id of a habit.`);
   if (time !== null && !TIME_PATTERN.test(time)) entryErrors.push(`${where} "${done.habitId}": time "${time}" is not a time in HH:MM format.`);
   errors.push(...entryErrors);
-  return entryErrors.length === 0 ? { habitId: done.habitId, time } : null;
+  return entryErrors.length === 0 ? withUpdatedAt({ habitId: done.habitId, time }, 'updatedAt', done.updatedAt) : null;
 }
 
 function parseOptionalText(text, where, errors) {

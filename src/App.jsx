@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { EMPTY_DAY, isEmptyDay } from './days.js';
 import { formatLong, todayIso } from './dates.js';
-import { loadData, saveData } from './storage.js';
+import { saveData } from './storage.js';
+import { recordChanges } from './sync/changes.js';
+import { useSync } from './useSync.js';
 import Summary from './Summary.jsx';
 import Calendar from './Calendar.jsx';
 import { CheckInSheet, DailyLog, useCheckInDraft } from './CheckIns.jsx';
@@ -15,8 +17,17 @@ import { leaveForSister } from './handoff.js';
 
 const SISTER_URL = import.meta.env.DEV ? 'http://localhost:5173' : 'https://tide.belle.fyi';
 
-export default function App() {
-  const [data, setData] = useState(loadData);
+// initialData is read from storage before the first render (see main.jsx). startSyncSetup is true right after
+// signing in during sync setup.
+export default function App({ initialData, startSyncSetup = false }) {
+  const [data, setStoredData] = useState(initialData);
+  const sync = useSync(data, setStoredData);
+
+  // Every edit goes through here, so sync knows what changed and when. Data from sync uses setStoredData directly.
+  const setData = useCallback((next) => {
+    setStoredData((current) => recordChanges(current, typeof next === 'function' ? next(current) : next, Date.now()));
+  }, []);
+
   const [selectedDate, setSelectedDate] = useState(() => todayIso(data.dayStartTime));
   const [saveFailed, setSaveFailed] = useState(false);
   const today = todayIso(data.dayStartTime);
@@ -32,7 +43,11 @@ export default function App() {
   });
 
   useEffect(() => {
-    setSaveFailed(!saveData(data));
+    let current = true;
+    saveData(data).then((saved) => current && setSaveFailed(!saved));
+    return () => {
+      current = false;
+    };
   }, [data]);
 
   // Applies `change` to the selected day's log; a day left empty is removed.
@@ -56,7 +71,7 @@ export default function App() {
         <a className="sister" href={`${SISTER_URL}/?from=scry`} onClick={leaveForSister}>
           <img className="wordmark" src="/tide-wordmark.svg" alt="Tide" width={58} height={28} />
         </a>
-        {saveFailed && <p className="warning">Could not save to browser storage. Export your data to keep it.</p>}
+        {saveFailed && <p className="warning">Could not save to browser storage. Turn on sync or export your data to keep it.</p>}
       </header>
       <Summary data={data} today={today} />
       <Search days={data.days} onSelect={setSelectedDate} />
@@ -99,8 +114,12 @@ export default function App() {
       </main>
       <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} tags={data.tags} checkInDraft={checkInDraft} />
       <Patterns data={data} today={today} onSelect={setSelectedDate} />
-      <Settings data={data} onReplace={setData} />
-      <footer>Everything stays in this browser. Nothing is sent anywhere.</footer>
+      <Settings data={data} onReplace={setData} sync={sync} startSyncSetup={startSyncSetup} />
+      <footer>
+        {sync.isOn
+          ? 'Stored in this browser and synced, encrypted with your passphrase, to your other devices.'
+          : 'Everything stays in this browser. Nothing is sent anywhere.'}
+      </footer>
     </div>
   );
 }

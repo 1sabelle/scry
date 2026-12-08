@@ -1,6 +1,97 @@
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_EMOTIONS, DEFAULT_TAGS } from './days.js';
-import { parseData } from './storage.js';
+import { EMPTY_DATA, closeScryDatabase, forgetSyncKey, loadData, loadSyncKey, parseData, saveData, saveSyncKey } from './storage.js';
+
+function memoryStorage(items = {}) {
+  const map = new Map(Object.entries(items));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
+    items: () => Object.fromEntries(map),
+  };
+}
+
+const oldData = { habits: [{ id: 'h1', name: 'Walk' }], dayStartTime: '04:00', days: { '2026-11-01': { checkIns: [], habitsDone: ['h1'], gratitude: 'tea' } } };
+
+beforeEach(() => {
+  closeScryDatabase();
+  globalThis.indexedDB = new IDBFactory();
+});
+
+describe('loadData and saveData', () => {
+  it('starts empty', async () => {
+    expect(await loadData(memoryStorage())).toBe(EMPTY_DATA);
+  });
+
+  it('reads back what it saved', async () => {
+    const data = parseData(oldData).data;
+    expect(await saveData(data, memoryStorage())).toBe(true);
+    expect(await loadData(memoryStorage())).toEqual(data);
+  });
+
+  it('moves data from localStorage into IndexedDB and keeps the old copy aside', async () => {
+    const storage = memoryStorage({ 'scry.v1': JSON.stringify(oldData) });
+    const data = await loadData(storage);
+    expect(data.days['2026-11-01']).toMatchObject({ gratitude: 'tea', habitsDone: [{ habitId: 'h1', time: null }] });
+    expect(data.dayStartTime).toBe('04:00');
+    expect(storage.items()).toEqual({ 'scry.v1.migrated': JSON.stringify(oldData) });
+    // The next load reads IndexedDB, even with localStorage now empty.
+    expect(await loadData(memoryStorage())).toEqual(data);
+  });
+
+  it('leaves localStorage untouched when the copy fails', async () => {
+    const storage = memoryStorage({ 'scry.v1': JSON.stringify(oldData) });
+    const realOpen = indexedDB.open.bind(indexedDB);
+    let opened;
+    indexedDB.open = (...args) => {
+      const request = realOpen(...args);
+      request.addEventListener('success', () => {
+        opened = request.result;
+        opened.transaction = () => {
+          throw new Error('disk full');
+        };
+      });
+      return request;
+    };
+    const data = await loadData(storage).catch(() => 'threw');
+    expect(storage.items()).toEqual({ 'scry.v1': JSON.stringify(oldData) });
+    expect(data).not.toBe('threw');
+  });
+
+  it('falls back to localStorage when IndexedDB is not available', async () => {
+    delete globalThis.indexedDB;
+    const storage = memoryStorage({ 'scry.v1': JSON.stringify(oldData) });
+    expect((await loadData(storage)).days['2026-11-01'].gratitude).toBe('tea');
+    const data = parseData({ days: {} }).data;
+    expect(await saveData(data, storage)).toBe(true);
+    expect(JSON.parse(storage.getItem('scry.v1')).days).toEqual({});
+  });
+
+  it('keeps unreadable localStorage data aside', async () => {
+    const storage = memoryStorage({ 'scry.v1': '{not json' });
+    expect(await loadData(storage)).toBe(EMPTY_DATA);
+    expect(storage.getItem('scry.v1.corrupt')).toBe('{not json');
+    expect(storage.getItem('scry.v1')).toBe('{not json');
+  });
+});
+
+describe('sync key', () => {
+  it('stores a key that cannot be read out, and forgets it', async () => {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const salt = new Uint8Array([1, 2, 3]);
+    await saveSyncKey({ key, salt });
+    const stored = await loadSyncKey();
+    expect(stored.salt).toEqual(salt);
+    expect(stored.key.extractable).toBe(false);
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, stored.key, new Uint8Array([1]));
+    await forgetSyncKey();
+    expect(await loadSyncKey()).toBeUndefined();
+  });
+});
+
 
 const habit = { id: 'h1', name: 'Walk', archived: false };
 
@@ -46,6 +137,7 @@ describe('parseData', () => {
       activities: [],
       dayStartTime: '00:00',
       days: { '2026-11-20': { checkIns: [], habitsDone: [{ habitId: 'h1', time: null }], activitiesDone: [], gratitude: '', success: '' } },
+      tombstones: {},
     });
   });
 
@@ -160,5 +252,29 @@ describe('parseData', () => {
 
   it('rejects data without days', () => {
     expect(() => parseData({ logs: {} })).toThrow('Expected an object with a "days" field.');
+  });
+
+  it('keeps the times and tombstones sync needs, and drops invalid ones', () => {
+    const { data, errors } = parseData({
+      habits: [{ id: 'h1', name: 'Walk', updatedAt: 5 }, { id: 'h2', name: 'Read', updatedAt: -1 }],
+      dayStartTime: '04:00',
+      dayStartTimeUpdatedAt: 7,
+      days: {
+        '2026-11-20': {
+          checkIns: [{ id: 'c1', time: '08:30', mood: 4, updatedAt: 9 }],
+          habitsDone: [{ habitId: 'h1', time: null, updatedAt: 3 }],
+          gratitude: 'tea',
+          gratitudeUpdatedAt: 4,
+          successUpdatedAt: 'soon',
+        },
+      },
+      tombstones: { 'checkIn:c9': 10, 'line:2026-11-19:success': 11, 'nonsense': 12, 'tag:x': 'later' },
+    });
+    expect(data.habits).toEqual([{ id: 'h1', name: 'Walk', archived: false, updatedAt: 5 }, { id: 'h2', name: 'Read', archived: false }]);
+    expect(data.dayStartTimeUpdatedAt).toBe(7);
+    expect(data.days['2026-11-20']).toMatchObject({ gratitudeUpdatedAt: 4, checkIns: [{ updatedAt: 9 }], habitsDone: [{ updatedAt: 3 }] });
+    expect(data.days['2026-11-20'].successUpdatedAt).toBeUndefined();
+    expect(data.tombstones).toEqual({ 'checkIn:c9': 10, 'line:2026-11-19:success': 11 });
+    expect(errors).toHaveLength(2);
   });
 });

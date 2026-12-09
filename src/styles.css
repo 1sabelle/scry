@@ -390,3 +390,20 @@ html.arriving .app { animation: arrive 600ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   html.arriving .app { animation: none; }
 }
+
+/* Phones: tighter margins, two stats a row, dates under their headings, and settings rows on one line. */
+@media (max-width: 760px) {
+  .app { padding: 12px 10px 32px; gap: 12px; }
+  section, .settings, .collapsible { padding: 14px; }
+  h2, .collapsible > summary, .settings > summary { font-size: 22px; }
+  .heading-date { display: block; margin-top: 4px; font-size: 0.7em; }
+  .summary { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .habit-setting, .option-setting { flex-wrap: nowrap; align-items: center; }
+  .habit-setting input:first-child, .option-setting input:first-child { flex: 1; width: auto; min-width: 0; }
+  .comparison th, .comparison td { padding: 6px 4px; }
+  .comparison td:not(:first-child) { white-space: nowrap; }
+}
+/* Below 16px, iOS zooms the page in on every field tapped. */
+@media (pointer: coarse) {
+  input, textarea, select, .time-input, .habit-done-time input, .activity-done-edit input { font-size: 16px; }
+}

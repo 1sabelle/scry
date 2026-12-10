@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isHabitDone, moodLabel } from './days.js';
+import { isHabitDone, isHabitScheduled, moodLabel } from './days.js';
 import { formatShort } from './dates.js';
 import {
   MIN_DAYS_TO_COMPARE,
@@ -168,16 +168,19 @@ function HabitRow({ habit, periods, days, onHover, onSelect }) {
     <>
       <span className="pattern-label">{habit.name}</span>
       {periods.map((dates) => {
-        const doneDayCount = dates.filter((date) => isHabitDone(days[date], habit.id)).length;
-        const doneText = dates.length === 1
-          ? (doneDayCount === 1 ? 'done' : 'not done')
-          : `done ${doneDayCount} of ${dates.length} days`;
+        const dueDates = dates.filter((date) => isHabitScheduled(habit, date));
+        const doneDayCount = dueDates.filter((date) => isHabitDone(days[date], habit.id)).length;
+        const doneText = dueDates.length === 0
+          ? 'not due'
+          : dates.length === 1
+            ? (doneDayCount === 1 ? 'done' : 'not done')
+            : `done ${doneDayCount} of ${dueDates.length} days`;
         return (
           <PatternCell
             key={dates[0]}
             dates={dates}
-            className={doneDayCount > 0 ? 'is-done' : ''}
-            style={{ '--done-share': doneDayCount / dates.length }}
+            className={dueDates.length === 0 ? 'is-not-due' : doneDayCount > 0 ? 'is-done' : ''}
+            style={{ '--done-share': doneDayCount / dueDates.length }}
             description={`${describePeriod(dates)} · ${habit.name} ${doneText}`}
             onHover={onHover}
             onSelect={onSelect}

@@ -1,4 +1,4 @@
-import { PAST_DAY_TIME, isHabitDone } from './days.js';
+import { PAST_DAY_TIME, isHabitDone, isHabitScheduled } from './days.js';
 import { formatShort, nowTime } from './dates.js';
 import { habitFrequency, streakEnding } from './insights.js';
 
@@ -6,8 +6,10 @@ import { habitFrequency, streakEnding } from './insights.js';
 const MIN_STREAK_SHOWN = 2;
 
 // Ticks off the selected day's habits, noting the time so the tick shows in the daily log. Habits are added and edited under Settings.
-export default function Habits({ habits, days, today, isToday, day, onChange }) {
+// A habit shows on the weekdays it is due, and on any other day it was ticked off anyway, so it can be unticked.
+export default function Habits({ habits, days, today, isToday, date, day, onChange }) {
   const activeHabits = habits.filter((habit) => !habit.archived);
+  const shownHabits = activeHabits.filter((habit) => isHabitScheduled(habit, date) || isHabitDone(day, habit.id));
 
   function toggle(habitId) {
     const habitsDone = isHabitDone(day, habitId)
@@ -21,10 +23,12 @@ export default function Habits({ habits, days, today, isToday, day, onChange }) 
       <legend>Habits</legend>
       {activeHabits.length === 0 ? (
         <p className="empty">No habits yet. Add some under Settings and data.</p>
+      ) : shownHabits.length === 0 ? (
+        <p className="empty">No habits due on this day.</p>
       ) : (
         <div className="habit-list">
-          {activeHabits.map((habit) => {
-            const streak = streakEnding(days, today, (streakDay) => isHabitDone(streakDay, habit.id));
+          {shownHabits.map((habit) => {
+            const streak = streakEnding(days, today, (streakDay) => isHabitDone(streakDay, habit.id), (streakDate) => isHabitScheduled(habit, streakDate));
             const isDone = isHabitDone(day, habit.id);
             return (
               <button
@@ -35,7 +39,7 @@ export default function Habits({ habits, days, today, isToday, day, onChange }) 
               >
                 <span className="habit-check" aria-hidden="true">{isDone ? '✓' : ''}</span>
                 {habit.name}
-                <HabitStats frequency={habitFrequency(days, habit.id, today)} streak={isToday && streak >= MIN_STREAK_SHOWN ? streak : null} />
+                <HabitStats frequency={habitFrequency(days, habit, today)} streak={isToday && streak >= MIN_STREAK_SHOWN ? streak : null} />
               </button>
             );
           })}
@@ -51,7 +55,7 @@ function HabitStats({ frequency, streak }) {
   if (shareOfDaysDone === null) return <span className="habit-stats">not done yet</span>;
   const percentDone = Math.round(shareOfDaysDone * 100);
   return (
-    <span className="habit-stats" title={`Done on ${percentDone}% of days since ${formatShort(firstDoneDate)}, and ${doneDaysThisMonth} days this month`}>
+    <span className="habit-stats" title={`Done on ${percentDone}% of its days since ${formatShort(firstDoneDate)}, and ${doneDaysThisMonth} days this month`}>
       {streak !== null && `${streak}-day streak · `}
       {percentDone}% · {doneDaysThisMonth} this month
     </span>

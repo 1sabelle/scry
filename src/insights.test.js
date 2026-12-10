@@ -14,7 +14,9 @@ import {
   timeframeDayCount,
 } from './insights.js';
 
-const walk = { id: 'walk', name: 'Walk', archived: false };
+const walk = { id: 'walk', name: 'Walk', archived: false, weekdays: [0, 1, 2, 3, 4, 5, 6] };
+// Due on Mondays and Fridays only.
+const floss = { id: 'floss', name: 'Floss', archived: false, weekdays: [0, 4] };
 
 function day(mood, habitsDone = [], emotions = [], tags = [], activitiesDone = []) {
   return {
@@ -54,6 +56,17 @@ describe('compareMoodByHabit', () => {
 
   it('leaves out archived habits', () => {
     expect(compareMoodByHabit({}, [{ ...walk, archived: true }], '2026-01-01')).toEqual([]);
+  });
+
+  it('compares only the days the habit is due', () => {
+    const days = {
+      '2026-11-02': day(5, ['floss']), // Monday
+      '2026-11-03': day(1), // Tuesday, not due: ignored
+      '2026-11-04': day(4, ['floss']), // Wednesday, not due: ignored though done
+      '2026-11-06': day(2), // Friday, skipped
+    };
+    const [comparison] = compareMoodByHabit(days, [floss], '2026-01-01');
+    expect(comparison).toMatchObject({ doneCount: 1, skippedCount: 1, moodWhenDone: 5, moodWhenSkipped: 2 });
   });
 });
 
@@ -156,6 +169,17 @@ describe('streakEnding', () => {
   it('is zero after a missed yesterday', () => {
     expect(streakEnding(days, '2026-11-27', checkedIn)).toBe(0);
   });
+
+  it('passes over days that are not scheduled, done or not', () => {
+    const flossed = (logged) => logged.habitsDone.some((done) => done.habitId === 'floss');
+    const isFlossDay = (date) => floss.weekdays.includes((new Date(date).getUTCDay() + 6) % 7);
+    // Fri 13, Mon 16 and Fri 20 Nov done; Wed 18 done too, but not a flossing day; today is Sun 22.
+    const flossDays = { '2026-11-13': day(3, ['floss']), '2026-11-16': day(3, ['floss']), '2026-11-18': day(3, ['floss']), '2026-11-20': day(3, ['floss']) };
+    expect(streakEnding(flossDays, '2026-11-22', flossed, isFlossDay)).toBe(3);
+    // Monday 23 is not done yet, so it does not break the streak; Tuesday 24 it has.
+    expect(streakEnding(flossDays, '2026-11-23', flossed, isFlossDay)).toBe(3);
+    expect(streakEnding(flossDays, '2026-11-24', flossed, isFlossDay)).toBe(0);
+  });
 });
 
 describe('moodByTag', () => {
@@ -179,10 +203,16 @@ describe('habitFrequency', () => {
   const days = { '2026-10-30': day(3, ['walk']), '2026-11-01': day(3, ['walk']), '2026-11-02': day(3), '2026-11-03': day(3, ['walk']) };
 
   it('shares the days done since the first day done, and counts the days done this month', () => {
-    expect(habitFrequency(days, 'walk', '2026-11-03')).toEqual({ firstDoneDate: '2026-10-30', shareOfDaysDone: 3 / 5, doneDaysThisMonth: 2 });
+    expect(habitFrequency(days, walk, '2026-11-03')).toEqual({ firstDoneDate: '2026-10-30', shareOfDaysDone: 3 / 5, doneDaysThisMonth: 2 });
   });
 
   it('has no share for a habit never done', () => {
-    expect(habitFrequency(days, 'read', '2026-11-03')).toEqual({ firstDoneDate: null, shareOfDaysDone: null, doneDaysThisMonth: 0 });
+    expect(habitFrequency(days, { ...walk, id: 'read' }, '2026-11-03')).toEqual({ firstDoneDate: null, shareOfDaysDone: null, doneDaysThisMonth: 0 });
+  });
+
+  it('counts only the days the habit is due', () => {
+    // Mon 2 and Fri 6 Nov done, Mon 9 missed, Wed 4 done but not due; today is Tue 10.
+    const flossDays = { '2026-11-02': day(3, ['floss']), '2026-11-04': day(3, ['floss']), '2026-11-06': day(3, ['floss']) };
+    expect(habitFrequency(flossDays, floss, '2026-11-10')).toEqual({ firstDoneDate: '2026-11-02', shareOfDaysDone: 2 / 3, doneDaysThisMonth: 2 });
   });
 });

@@ -307,6 +307,7 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 3px; p
 .patterns .timeframes { margin-bottom: 12px; }
 /* A period's shade deepens with the share of its days the habit was done. */
 .pattern-cell.is-done { background: color-mix(in srgb, var(--accent) calc(var(--done-share, 1) * 100%), var(--raised)); }
+.pattern-cell.is-not-due { opacity: 0.35; }
 .pattern-cell:hover, .pattern-cell:focus-visible { outline: 1px solid var(--text); }
 .pattern-tick { font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: visible; }
 
@@ -327,6 +328,10 @@ th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
 .habit-setting input:first-child, .option-setting input:first-child, .add-row input:first-child:not(.wide) { width: 160px; }
 .wide { flex: 1; min-width: 180px; }
 .habit-setting.is-archived input, .option-setting.is-archived input { opacity: 0.5; }
+.habit-weekdays { display: flex; gap: 4px; flex-basis: 100%; }
+.settings-group .habit-weekdays .chip { min-width: 2.2em; padding: 2px 0; justify-content: center; }
+.settings-group .habit-weekdays .chip.on:hover:not(:disabled) { background: var(--accent-hover); }
+.settings-group .habit-weekdays .chip.on:disabled { opacity: 1; cursor: default; }
 .picked-count { align-self: center; min-width: 2ch; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 /* Sync and encrypted backups. The main action of each step is in the accent colour. */
 .sync p { margin: 4px 0 8px; }
@@ -400,6 +405,7 @@ html.arriving .app { animation: arrive 600ms ease-out both; }
   .summary { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
   .habit-setting, .option-setting { flex-wrap: nowrap; align-items: center; }
   .habit-setting input:first-child, .option-setting input:first-child { flex: 1; width: auto; min-width: 0; }
+  .habit-setting { flex-wrap: wrap; } /* the weekdays go on a line of their own */
   .comparison th, .comparison td { padding: 6px 4px; }
   .comparison td:not(:first-child) { white-space: nowrap; }
 }

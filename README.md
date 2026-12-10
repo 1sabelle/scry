@@ -21,7 +21,7 @@ encrypted with the same passphrase.
 - **Check-ins**: as many per day as you like, each with a mood, emotions and tags from your own lists, and a note
 - **Activities**: log something you did as its own row in the day, with a time and an optional note
 - **Grateful for and daily success**: one optional line each per day
-- **Habits**: your own list, ticked off per day, with a streak; archive one to keep its history
+- **Habits**: your own list, ticked off per day or only on the weekdays you pick, with a streak; archive one to keep its history
 - **Streaks**: your check-in streak and the next milestone
 - **Search**: find any check-in or activity note, gratitude or success line and jump to its day
 - **Patterns**: the last 12 weeks at a glance (middling weeks in grey), mood on days with and without each habit and activity, mood by tag, and your most common emotions

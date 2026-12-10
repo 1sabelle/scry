@@ -93,7 +93,7 @@ describe('sync key', () => {
 });
 
 
-const habit = { id: 'h1', name: 'Walk', archived: false };
+const habit = { id: 'h1', name: 'Walk', archived: false, weekdays: [0, 1, 2, 3, 4, 5, 6] };
 
 describe('parseData', () => {
   it('keeps valid data and fills in optional fields', () => {
@@ -165,6 +165,18 @@ describe('parseData', () => {
     ]);
     expect(data.days['2026-11-20'].checkIns.map((checkIn) => checkIn.id)).toEqual(['c2']);
     expect(data.days['2026-11-20'].habitsDone).toEqual([{ habitId: 'h1', time: '07:15' }]);
+  });
+
+  it('keeps the weekdays a habit is due, in order, and rejects any that are not weekdays', () => {
+    const { data, errors } = parseData({
+      habits: [{ id: 'h1', name: 'Floss', weekdays: [4, 0] }, { id: 'h2', name: 'Run', weekdays: [] }, { id: 'h3', name: 'Swim', weekdays: [7] }],
+      days: {},
+    });
+    expect(data.habits).toEqual([{ id: 'h1', name: 'Floss', archived: false, weekdays: [0, 4] }]);
+    expect(errors).toEqual([
+      'habits[1]: weekdays "[]" is not a list of different weekdays, 0 for Monday to 6 for Sunday.',
+      'habits[2]: weekdays "[7]" is not a list of different weekdays, 0 for Monday to 6 for Sunday.',
+    ]);
   });
 
   it('gives data saved before emotions were editable the default emotions', () => {
@@ -270,7 +282,7 @@ describe('parseData', () => {
       },
       tombstones: { 'checkIn:c9': 10, 'line:2026-11-19:success': 11, 'nonsense': 12, 'tag:x': 'later' },
     });
-    expect(data.habits).toEqual([{ id: 'h1', name: 'Walk', archived: false, updatedAt: 5 }, { id: 'h2', name: 'Read', archived: false }]);
+    expect(data.habits).toEqual([{ ...habit, updatedAt: 5 }, { ...habit, id: 'h2', name: 'Read' }]);
     expect(data.dayStartTimeUpdatedAt).toBe(7);
     expect(data.days['2026-11-20']).toMatchObject({ gratitudeUpdatedAt: 4, checkIns: [{ updatedAt: 9 }], habitsDone: [{ updatedAt: 3 }] });
     expect(data.days['2026-11-20'].successUpdatedAt).toBeUndefined();

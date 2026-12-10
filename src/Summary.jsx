@@ -1,4 +1,4 @@
-import { averageMood, isHabitDone, moodLabel } from './days.js';
+import { averageMood, isHabitDone, isHabitScheduled, moodLabel } from './days.js';
 import { averageMoodOver, streakEnding } from './insights.js';
 
 // Streak lengths worth looking forward to; within a few days of one, the summary says so.
@@ -27,7 +27,8 @@ export default function Summary({ data, today }) {
   const todayMood = averageMood(todayLog);
   const weekMood = averageMoodOver(data.days, today, 7);
   const activeHabits = data.habits.filter((habit) => !habit.archived);
-  const habitsDoneToday = activeHabits.filter((habit) => isHabitDone(todayLog, habit.id)).length;
+  const habitsDueToday = activeHabits.filter((habit) => isHabitScheduled(habit, today));
+  const habitsDoneToday = habitsDueToday.filter((habit) => isHabitDone(todayLog, habit.id)).length;
   const checkInCount = todayLog?.checkIns.length ?? 0;
   const checkInStreak = streakEnding(data.days, today, (day) => day.checkIns.length > 0);
 
@@ -50,8 +51,8 @@ export default function Summary({ data, today }) {
       </div>
       <div className="stat habits">
         <span className="label">Habits today</span>
-        <span className="value">{activeHabits.length === 0 ? '-' : `${habitsDoneToday} of ${activeHabits.length}`}</span>
-        <span className="detail">{activeHabits.length === 0 ? 'Add habits under Settings' : 'done'}</span>
+        <span className="value">{habitsDueToday.length === 0 ? '-' : `${habitsDoneToday} of ${habitsDueToday.length}`}</span>
+        <span className="detail">{activeHabits.length === 0 ? 'Add habits under Settings' : habitsDueToday.length === 0 ? 'None due today' : 'done'}</span>
       </div>
     </section>
   );

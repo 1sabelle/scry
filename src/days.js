@@ -1,4 +1,4 @@
-import { minutesOfDay } from './dates.js';
+import { minutesOfDay, weekdayMondayFirst } from './dates.js';
 
 // A day holds the mood check-ins, habits done, activities done, and one optional gratitude and success logged on that date.
 // Days are stored by ISO date ("2026-11-26"); a day with nothing logged is not stored at all.
@@ -78,6 +78,13 @@ export function countActivitiesDone(days) {
   const doneCounts = new Map();
   for (const day of Object.values(days)) for (const done of day.activitiesDone) doneCounts.set(done.activityId, (doneCounts.get(done.activityId) ?? 0) + 1);
   return doneCounts;
+}
+
+// A habit is due on the weekdays it lists, 0 for Monday to 6 for Sunday. A new habit is due every day.
+export const EVERY_WEEKDAY = [0, 1, 2, 3, 4, 5, 6];
+
+export function isHabitScheduled(habit, date) {
+  return habit.weekdays.includes(weekdayMondayFirst(date));
 }
 
 export function isHabitDone(day, habitId) {

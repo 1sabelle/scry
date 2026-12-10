@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
+import { EVERY_WEEKDAY, countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
 import { todayIso } from './dates.js';
 import { parseData } from './storage.js';
 import { WrongPassphraseError, decryptDocument, deriveKey, encryptDocument, fromBase64, isEnvelope, toBase64 } from './sync/crypto.js';
@@ -9,6 +9,8 @@ import SyncSettings from './SyncSettings.jsx';
 // A habit's name may be cleared while typing; one left empty gets this name so it stays valid.
 // Emotions, tags and activities get "unnamed emotion", "unnamed tag" and "unnamed activity" the same way.
 const UNNAMED_HABIT = 'Unnamed habit';
+// By weekday, 0 for Monday: what a habit's weekdays show as, and their names for screen readers.
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 // sync comes from useSync. startSyncSetup is true right after signing in during sync setup, so the section opens.
 export default function Settings({ data, onReplace, sync, startSyncSetup }) {
@@ -36,7 +38,7 @@ function HabitSettings({ data, onReplace }) {
   function addHabit() {
     const name = newName.trim();
     if (!name) return;
-    onReplace({ ...data, habits: [...data.habits, { id: newId(), name, archived: false }] });
+    onReplace({ ...data, habits: [...data.habits, { id: newId(), name, archived: false, weekdays: EVERY_WEEKDAY }] });
     setNewName('');
   }
 
@@ -62,6 +64,7 @@ function HabitSettings({ data, onReplace }) {
           />
           <button onClick={() => updateHabit(habit.id, { archived: !habit.archived })}>{habit.archived ? 'Restore' : 'Archive'}</button>
           <button onClick={() => deleteHabit(habit)}>Delete</button>
+          <HabitWeekdays weekdays={habit.weekdays} onChange={(weekdays) => updateHabit(habit.id, { weekdays })} />
         </div>
       ))}
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); addHabit(); }}>
@@ -69,6 +72,36 @@ function HabitSettings({ data, onReplace }) {
         <button type="submit" disabled={!newName.trim()}>Add habit</button>
       </form>
     </details>
+  );
+}
+
+// The weekdays a habit is due, each toggled on or off. The last one left cannot be turned off.
+function HabitWeekdays({ weekdays, onChange }) {
+  function toggle(weekday) {
+    const isDue = weekdays.includes(weekday);
+    onChange(isDue ? weekdays.filter((due) => due !== weekday) : [...weekdays, weekday].sort((a, b) => a - b));
+  }
+
+  return (
+    <div className="habit-weekdays" role="group" aria-label="Days due">
+      {EVERY_WEEKDAY.map((weekday) => {
+        const isDue = weekdays.includes(weekday);
+        const isOnlyDay = isDue && weekdays.length === 1;
+        return (
+          <button
+            key={weekday}
+            className={`chip small ${isDue ? 'on' : ''}`}
+            aria-pressed={isDue}
+            aria-label={WEEKDAY_NAMES[weekday]}
+            title={WEEKDAY_NAMES[weekday]}
+            disabled={isOnlyDay}
+            onClick={() => toggle(weekday)}
+          >
+            {WEEKDAY_NAMES[weekday][0]}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

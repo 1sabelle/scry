@@ -1,4 +1,4 @@
-import { DEFAULT_EMOTIONS, DEFAULT_TAGS, MOOD_LEVELS, isEmptyDay } from './days.js';
+import { DEFAULT_EMOTIONS, DEFAULT_TAGS, EVERY_WEEKDAY, MOOD_LEVELS, isEmptyDay } from './days.js';
 import { MIDNIGHT, isIsoDate } from './dates.js';
 import { idbDelete, idbGet, idbPut, openDatabase } from './idb.js';
 
@@ -236,11 +236,19 @@ function collectHabitErrors(habit, where) {
   if (typeof habit.name !== 'string') errors.push(`${where}: name "${habit.name}" is not text.`);
   if (habit.archived !== undefined && typeof habit.archived !== 'boolean')
     errors.push(`${where}: archived "${habit.archived}" is not true or false.`);
+  if (habit.weekdays !== undefined && !isWeekdayList(habit.weekdays))
+    errors.push(`${where}: weekdays "${JSON.stringify(habit.weekdays)}" is not a list of different weekdays, 0 for Monday to 6 for Sunday.`);
   return errors;
 }
 
+function isWeekdayList(weekdays) {
+  return Array.isArray(weekdays) && weekdays.length > 0 && new Set(weekdays).size === weekdays.length && weekdays.every((weekday) => EVERY_WEEKDAY.includes(weekday));
+}
+
+// Habits saved before they could be set to certain weekdays are due every day.
 function normalizeHabit(habit) {
-  return { id: habit.id, name: habit.name, archived: habit.archived ?? false };
+  const weekdays = habit.weekdays === undefined ? EVERY_WEEKDAY : [...habit.weekdays].sort((a, b) => a - b);
+  return { id: habit.id, name: habit.name, archived: habit.archived ?? false, weekdays };
 }
 
 // An option is an emotion or tag a check-in can pick, or an activity a day can log.

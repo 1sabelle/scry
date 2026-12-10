@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from './dates.js';
-import { EMPTY_DAY, averageMood, isActivityDone, isHabitDone } from './days.js';
+import { EMPTY_DAY, averageMood, isActivityDone, isHabitDone, isHabitScheduled } from './days.js';
 
 // Fewer days than this on either side and a mood comparison says more about chance than the habit or activity.
 export const MIN_DAYS_TO_COMPARE = 3;
@@ -50,37 +50,47 @@ export function isNeutralMood(medianMood) {
 
 // How many days in a row, ending today, `isKept(day)` holds for. A today that isn't kept yet
 // doesn't break the streak: it counts back from yesterday until the day is over.
-export function streakEnding(days, today, isKept) {
-  let date = isKept(days[today] ?? EMPTY_DAY) ? today : addDays(today, -1);
+// Days `isScheduled(date)` rules out are passed over: they neither break the streak nor add to it.
+export function streakEnding(days, today, isKept, isScheduled = () => true) {
+  const isKeptOn = (date) => isKept(days[date] ?? EMPTY_DAY);
   let streak = 0;
-  while (isKept(days[date] ?? EMPTY_DAY)) {
+  for (let date = isKeptOn(today) ? today : addDays(today, -1); ; date = addDays(date, -1)) {
+    if (!isScheduled(date)) continue;
+    if (!isKeptOn(date)) return streak;
     streak++;
-    date = addDays(date, -1);
   }
-  return streak;
 }
 
-// How often a habit is done: the share of days it was done since the first day it was, up to today,
-// and how many days of today's month it was done. A habit never done has no share.
-export function habitFrequency(days, habitId, today) {
-  const doneDates = Object.keys(days).filter((date) => date <= today && isHabitDone(days[date], habitId));
+// How often a habit is done on the days it is due: the share of them it was done since the first one it was,
+// up to today, and how many of them in today's month it was done. A habit never done on one of them has no share.
+export function habitFrequency(days, habit, today) {
+  const doneDates = Object.keys(days).filter((date) => date <= today && isHabitScheduled(habit, date) && isHabitDone(days[date], habit.id));
   if (doneDates.length === 0) return { firstDoneDate: null, shareOfDaysDone: null, doneDaysThisMonth: 0 };
   const firstDoneDate = doneDates.reduce((earliest, date) => (date < earliest ? date : earliest));
   const thisMonth = today.slice(0, 7);
   return {
     firstDoneDate,
-    shareOfDaysDone: doneDates.length / (daysBetween(firstDoneDate, today) + 1),
+    shareOfDaysDone: doneDates.length / countScheduledDates(habit, firstDoneDate, today),
     doneDaysThisMonth: doneDates.filter((date) => date.startsWith(thisMonth)).length,
   };
 }
 
+function countScheduledDates(habit, firstDate, lastDate) {
+  let count = 0;
+  for (let i = 0; i <= daysBetween(firstDate, lastDate); i++) if (isHabitScheduled(habit, addDays(firstDate, i))) count++;
+  return count;
+}
+
 // For each active habit: the average mood on days it was done versus days it was not.
-// Only days with a check-in from `since` on count, starting from the first day the habit
+// Only days the habit is due with a check-in from `since` on count, starting from the first day the habit
 // was done, so days before you started a habit don't count against it.
 export function compareMoodByHabit(days, habits, since) {
   return habits
     .filter((habit) => !habit.archived)
-    .map((habit) => ({ habit, ...compareMoodWhenDone(days, since, (day) => isHabitDone(day, habit.id)) }));
+    .map((habit) => ({
+      habit,
+      ...compareMoodWhenDone(days, since, (day) => isHabitDone(day, habit.id), (date) => isHabitScheduled(habit, date)),
+    }));
 }
 
 // The same comparison for each active activity done at least once from `since` on.
@@ -91,8 +101,8 @@ export function compareMoodByActivity(days, activities, since) {
     .filter((comparison) => comparison.doneCount > 0);
 }
 
-function compareMoodWhenDone(days, since, isDoneOn) {
-  const datesWithMood = Object.keys(days).filter((date) => date >= since && averageMood(days[date]) !== null).sort();
+function compareMoodWhenDone(days, since, isDoneOn, isScheduled = () => true) {
+  const datesWithMood = Object.keys(days).filter((date) => date >= since && isScheduled(date) && averageMood(days[date]) !== null).sort();
   const firstDoneOn = datesWithMood.find((date) => isDoneOn(days[date]));
   const comparedDates = firstDoneOn ? datesWithMood.filter((date) => date >= firstDoneOn) : [];
   const doneMoods = [];

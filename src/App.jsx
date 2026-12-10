@@ -106,6 +106,7 @@ export default function App({ initialData, startSyncSetup = false }) {
               days={data.days}
               today={today}
               isToday={isToday}
+              date={selectedDate}
               day={selectedDay}
               onChange={(habitsDone) => updateSelectedDay({ habitsDone })}
             />

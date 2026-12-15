@@ -424,12 +424,16 @@ function PickedNames({ checkIn, emotions, tags }) {
 
 // A box to type emotions, tags or an activity into, with the picked ones as chips inside it.
 // Under it, the most picked ones to click, or while typing the ones that match; Tab completes the first match and Enter picks.
-// A name not seen before is added with `onAdd`.
+// With nothing typed, "Show all" lists every one to browse, still most picked first. A name not seen before is added with `onAdd`.
 function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChange, onAdd }) {
   const [typed, setTyped] = useState('');
+  const [isShowingAll, setIsShowingAll] = useState(false);
   const typedName = normaliseOptionName(typed);
   const picked = pickedIds.map((id) => options.find((option) => option.id === id));
-  const suggestions = suggestOptions(options, pickedIds, pickCounts, typedName);
+  const matches = suggestOptions(options, pickedIds, pickCounts, typedName);
+  const isBrowsingAll = isShowingAll && !typedName;
+  const suggestions = isBrowsingAll ? matches : matches.slice(0, SUGGESTION_COUNT);
+  const hasMoreToShow = !typedName && matches.length > SUGGESTION_COUNT;
   const completion = typedName && suggestions[0] && normaliseOptionName(suggestions[0].name) !== typedName ? suggestions[0] : null;
   const isNewName = typedName !== '' && !findOptionByName(options, typedName);
 
@@ -481,6 +485,11 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
               Add "{typedName}"
             </button>
           )}
+          {hasMoreToShow && (
+            <button className="chip small show-all" onClick={() => setIsShowingAll(!isShowingAll)} aria-expanded={isShowingAll}>
+              {isShowingAll ? 'Show fewer' : `Show all ${matches.length}`}
+            </button>
+          )}
         </div>
       )}
     </fieldset>
@@ -489,16 +498,16 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
 
 const SUGGESTION_COUNT = 12;
 
-// With nothing typed, the most picked options; otherwise those starting with the typed name, then those containing it.
+// With nothing typed, every option, most picked first; otherwise those starting with the typed name, then those containing it.
 // Archived and already picked ones are left out.
 function suggestOptions(options, pickedIds, pickCounts, typedName) {
   const offered = options
     .filter((option) => !option.archived && !pickedIds.includes(option.id))
     .sort((a, b) => (pickCounts.get(b.id) ?? 0) - (pickCounts.get(a.id) ?? 0));
-  if (!typedName) return offered.slice(0, SUGGESTION_COUNT);
+  if (!typedName) return offered;
   const startsWithTyped = offered.filter((option) => normaliseOptionName(option.name).startsWith(typedName));
   const containsTyped = offered.filter((option) => !startsWithTyped.includes(option) && normaliseOptionName(option.name).includes(typedName));
-  return [...startsWithTyped, ...containsTyped].slice(0, SUGGESTION_COUNT);
+  return [...startsWithTyped, ...containsTyped];
 }
 
 function article(word) {

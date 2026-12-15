@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { EMPTY_DAY, isEmptyDay } from './days.js';
 import { formatLong, todayIso } from './dates.js';
+import { chooseLanguage, currentLanguage, t } from './language.js';
 import { saveData } from './storage.js';
 import { recordChanges } from './sync/changes.js';
 import { useSync } from './useSync.js';
@@ -30,6 +31,7 @@ export default function App({ initialData, startSyncSetup = false }) {
 
   const [selectedDate, setSelectedDate] = useState(() => todayIso(data.dayStartTime));
   const [saveFailed, setSaveFailed] = useState(false);
+  const [language, setLanguage] = useState(currentLanguage);
   const today = todayIso(data.dayStartTime);
   const selectedDay = data.days[selectedDate] ?? EMPTY_DAY;
   const isToday = selectedDate === today;
@@ -49,6 +51,12 @@ export default function App({ initialData, startSyncSetup = false }) {
       current = false;
     };
   }, [data]);
+
+  // The whole app renders again in the new language, since every part of it is rendered from here.
+  function changeLanguage(id) {
+    chooseLanguage(id);
+    setLanguage(id);
+  }
 
   // Applies `change` to the selected day's log; a day left empty is removed.
   function updateSelectedDay(change) {
@@ -71,7 +79,7 @@ export default function App({ initialData, startSyncSetup = false }) {
         <a className="sister" href={`${SISTER_URL}/?from=scry`} onClick={leaveForSister}>
           <img className="wordmark" src="/tide-wordmark.svg" alt="Tide" width={58} height={28} />
         </a>
-        {saveFailed && <p className="warning">Could not save to browser storage. Turn on sync or export your data to keep it.</p>}
+        {saveFailed && <p className="warning">{t('app.saveFailed')}</p>}
       </header>
       <Summary data={data} today={today} />
       <Search days={data.days} onSelect={setSelectedDate} />
@@ -97,7 +105,7 @@ export default function App({ initialData, startSyncSetup = false }) {
         />
         <section className="day-panel">
           <h2>
-            Daily tasks <span className="heading-date">{formatLong(selectedDate)}</span>
+            {t('app.dailyTasks')} <span className="heading-date">{formatLong(selectedDate)}</span>
           </h2>
           <div className="day-panel-body">
             <DailyLines day={selectedDay} onChange={updateSelectedDay} />
@@ -115,11 +123,9 @@ export default function App({ initialData, startSyncSetup = false }) {
       </main>
       <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} tags={data.tags} checkInDraft={checkInDraft} />
       <Patterns data={data} today={today} onSelect={setSelectedDate} />
-      <Settings data={data} onReplace={setData} sync={sync} startSyncSetup={startSyncSetup} />
+      <Settings data={data} onReplace={setData} sync={sync} startSyncSetup={startSyncSetup} language={language} onLanguageChange={changeLanguage} />
       <footer>
-        {sync.isOn
-          ? 'Stored in this browser and synced, encrypted with your passphrase, to your other devices.'
-          : 'Everything stays in this browser. Nothing is sent anywhere.'}
+        {sync.isOn ? t('app.storedAndSynced') : t('app.storedHere')}
       </footer>
     </div>
   );

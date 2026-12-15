@@ -2,6 +2,7 @@ import { parseData } from '../storage.js';
 import { stampEverything } from './changes.js';
 import { decryptDocument, deriveKey, encryptDocument, fromBase64, newSalt } from './crypto.js';
 import { mergeData, sameData } from './merge.js';
+import { t } from '../language.js';
 
 export const APP = 'scry';
 const ATTEMPTS = 3;
@@ -22,7 +23,7 @@ export async function synchronize({ local, api, key, salt }) {
     if (result.saved) return { data };
     remote = result.current;
   }
-  throw new Error('Another device kept saving at the same moment. Sync will try again.');
+  throw new Error(t('sync.keptSavingRetry'));
 }
 
 // Turns sync on with a passphrase. remote is the server's document, or null if there is none yet.
@@ -49,7 +50,7 @@ export async function resetSync({ passphrase, local, api, now }) {
     if (result.saved) return { key, salt, data };
     remote = result.current;
   }
-  throw new Error('Another device kept saving at the same moment. Try again.');
+  throw new Error(t('sync.keptSavingTryAgain'));
 }
 
 async function readDocument(key, envelope) {

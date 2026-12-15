@@ -1,8 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_EMOTIONS, DEFAULT_TAGS } from './days.js';
-import { EMPTY_DATA, closeScryDatabase, forgetSyncKey, loadData, loadSyncKey, parseData, saveData, saveSyncKey } from './storage.js';
+import { EMPTY_DATA, LEGACY_EMOTIONS, LEGACY_TAGS, closeScryDatabase, forgetSyncKey, loadData, loadSyncKey, parseData, saveData, saveSyncKey } from './storage.js';
 
 function memoryStorage(items = {}) {
   const map = new Map(Object.entries(items));
@@ -109,7 +108,7 @@ describe('parseData', () => {
     expect(errors).toEqual([]);
     expect(data.habits).toEqual([habit]);
     expect(data.dayStartTime).toBe('00:00');
-    expect(data.tags).toEqual(DEFAULT_TAGS);
+    expect(data.tags).toEqual(LEGACY_TAGS);
     expect(data.activities).toEqual([]);
     expect(data.days['2026-11-20']).toEqual({
       checkIns: [{ id: 'c1', time: '08:30', mood: 4, emotions: [], tags: [], note: '' }],
@@ -132,8 +131,8 @@ describe('parseData', () => {
     expect(errors).toEqual([]);
     expect(data).toEqual({
       habits: [habit],
-      emotions: DEFAULT_EMOTIONS,
-      tags: DEFAULT_TAGS,
+      emotions: LEGACY_EMOTIONS,
+      tags: LEGACY_TAGS,
       activities: [],
       dayStartTime: '00:00',
       days: { '2026-11-20': { checkIns: [], habitsDone: [{ habitId: 'h1', time: null }], activitiesDone: [], gratitude: '', success: '' } },
@@ -179,10 +178,10 @@ describe('parseData', () => {
     ]);
   });
 
-  it('gives data saved before emotions were editable the default emotions', () => {
+  it('gives data saved before emotions were editable the emotions it picked from then', () => {
     const { data, errors } = parseData({ days: { '2026-11-20': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, emotions: ['calm'] }] } } });
     expect(errors).toEqual([]);
-    expect(data.emotions).toEqual(DEFAULT_EMOTIONS);
+    expect(data.emotions).toEqual(LEGACY_EMOTIONS);
     expect(data.days['2026-11-20'].checkIns[0].emotions).toEqual(['calm']);
   });
 
@@ -225,10 +224,10 @@ describe('parseData', () => {
     expect(data.days['2026-11-20'].checkIns[0].tags).toEqual(['a1']);
   });
 
-  it('gives data saved before activities were editable the default tags', () => {
+  it('gives data saved before activities were editable the tags it picked from then', () => {
     const { data, errors } = parseData({ days: { '2026-11-20': { checkIns: [{ id: 'c1', time: '08:00', mood: 3, activities: ['work'] }] } } });
     expect(errors).toEqual([]);
-    expect(data.tags).toEqual(DEFAULT_TAGS);
+    expect(data.tags).toEqual(LEGACY_TAGS);
     expect(data.days['2026-11-20'].checkIns[0].tags).toEqual(['work']);
   });
 

@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { MOODS, averageMood, hasDailyLine } from './days.js';
-import { formatMonth, isoForYearMonthDay, weekdayMondayFirst } from './dates.js';
-
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+import { MOOD_LEVELS, averageMood, hasDailyLine, moodLabel } from './days.js';
+import { formatMonth, isoForYearMonthDay, weekdayMondayFirst, weekdayNames } from './dates.js';
+import { t } from './language.js';
 
 export default function Calendar({ days, today, selectedDate, onSelect }) {
   const [shownMonth, setShownMonth] = useState(() => {
@@ -22,12 +21,12 @@ export default function Calendar({ days, today, selectedDate, onSelect }) {
   return (
     <section className="calendar">
       <div className="calendar-nav">
-        <button onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</button>
+        <button onClick={() => shiftMonth(-1)} aria-label={t('calendar.previousMonth')}>‹</button>
         <h2>{formatMonth(year, monthIndex)}</h2>
-        <button onClick={() => shiftMonth(1)} aria-label="Next month">›</button>
+        <button onClick={() => shiftMonth(1)} aria-label={t('calendar.nextMonth')}>›</button>
       </div>
       <div className="grid">
-        {WEEKDAYS.map((weekday) => (
+        {weekdayNames('short').map((weekday) => (
           <div key={weekday} className="weekday">{weekday}</div>
         ))}
         {Array.from({ length: leadingBlanks }, (_, i) => (
@@ -55,18 +54,18 @@ export default function Calendar({ days, today, selectedDate, onSelect }) {
         })}
       </div>
       <div className="legend">
-        {MOODS.map((mood) => (
-          <span key={mood.level}><i className={`swatch mood-${mood.level}`} /> {mood.label}</span>
+        {MOOD_LEVELS.map((level) => (
+          <span key={level}><i className={`swatch mood-${level}`} /> {moodLabel(level)}</span>
         ))}
-        <span><DailyLineMark /> Gratitude or success</span>
-        <span><HabitMark count={1} /> Habit done</span>
+        <span><DailyLineMark /> {t('calendar.dailyLine')}</span>
+        <span><HabitMark count={1} /> {t('calendar.habitDone')}</span>
       </div>
     </section>
   );
 }
 
 function DailyLineMark() {
-  return <span className="daily-line-mark" aria-label="gratitude or success written">✦</span>;
+  return <span className="daily-line-mark" aria-label={t('calendar.dailyLineWritten')}>✦</span>;
 }
 
 // One tick per habit done, up to three.

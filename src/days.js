@@ -1,4 +1,5 @@
 import { minutesOfDay, weekdayMondayFirst } from './dates.js';
+import { t } from './language.js';
 
 // A day holds the mood check-ins, habits done, activities done, and one optional gratitude and success logged on that date.
 // Days are stored by ISO date ("2026-11-26"); a day with nothing logged is not stored at all.
@@ -8,32 +9,13 @@ import { minutesOfDay, weekdayMondayFirst } from './dates.js';
 // Check-ins, habits and activities logged on past days default to midday, since the real time is unknown.
 export const PAST_DAY_TIME = '12:00';
 
-export const MOODS = [
-  { level: 1, label: 'awful' },
-  { level: 2, label: 'low' },
-  { level: 3, label: 'okay' },
-  { level: 4, label: 'good' },
-  { level: 5, label: 'great' },
-];
-export const MOOD_LEVELS = MOODS.map((mood) => mood.level);
-
-// The emotions offered until the user edits the list. Their names double as ids, which is what
-// check-ins stored before emotions became editable, so those check-ins still point at them.
-export const DEFAULT_EMOTIONS = [
-  'calm', 'content', 'grateful', 'hopeful', 'proud', 'excited', 'loved', 'focused',
-  'tired', 'bored', 'lonely', 'anxious', 'stressed', 'overwhelmed', 'frustrated', 'sad',
-].map((name) => ({ id: name, name, archived: false }));
-
-// The tags offered until the user edits the list, picked on a check-in to say what was going on around it.
-// They were called activities until activities became entries of their own, so their names double as ids too.
-export const DEFAULT_TAGS = [
-  'work', 'study', 'exercise', 'outdoors', 'friends', 'family', 'partner', 'rest', 'chores', 'reading', 'gaming', 'screen time',
-].map((name) => ({ id: name, name, archived: false }));
+// From 1 (awful) to 5 (great); moodLabel names each.
+export const MOOD_LEVELS = [1, 2, 3, 4, 5];
 
 // The two optional lines a day can hold beside its check-ins, by the day's field that stores each.
 export const DAILY_LINES = [
-  { field: 'gratitude', label: 'Grateful for', placeholder: 'One thing you are grateful for today' },
-  { field: 'success', label: 'Daily success', placeholder: 'One thing that went well today' },
+  { field: 'gratitude', labelKey: 'dailyLine.gratitude', placeholderKey: 'dailyLine.gratitudePlaceholder' },
+  { field: 'success', labelKey: 'dailyLine.success', placeholderKey: 'dailyLine.successPlaceholder' },
 ];
 
 export const EMPTY_DAY = { checkIns: [], habitsDone: [], activitiesDone: [], gratitude: '', success: '' };
@@ -96,7 +78,7 @@ export function isActivityDone(day, activityId) {
 }
 
 export function moodLabel(level) {
-  return MOODS.find((mood) => mood.level === level)?.label;
+  return t(`mood.${level}`);
 }
 
 // The mean mood of the day's check-ins, or null when there are none.

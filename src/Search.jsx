@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatShort } from './dates.js';
 import { searchWriting } from './search.js';
+import { t } from './language.js';
 
 // Finds check-in and activity notes, gratitudes and successes containing the typed text. Picking one opens its day.
 export default function Search({ days, onSelect }) {
@@ -10,9 +11,9 @@ export default function Search({ days, onSelect }) {
 
   return (
     <details className="search collapsible">
-      <summary>Search</summary>
-      <input type="search" className="search-input" placeholder="Search notes, gratitudes and successes" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {hasQuery && matches.length === 0 && <p className="empty">Nothing matches "{query.trim()}".</p>}
+      <summary>{t('search.title')}</summary>
+      <input type="search" className="search-input" placeholder={t('search.placeholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
+      {hasQuery && matches.length === 0 && <p className="empty">{t('search.noMatch', query.trim())}</p>}
       {matches.length > 0 && (
         <ul className="entry-list search-results">
           {matches.map((match) => (

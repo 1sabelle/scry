@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { SignedOutError } from './sync/api.js';
 import { WrongPassphraseError } from './sync/crypto.js';
 import { describeFailure } from './useSync.js';
+import { locale, t } from './language.js';
 
 const MIN_PASSPHRASE_LENGTH = 8;
 
@@ -40,8 +41,8 @@ export default function SyncSettings({ sync, startSetup }) {
   if (sync.status.state === 'unavailable') {
     return (
       <div className="sync">
-        <h3>Sync</h3>
-        <p className="hint">Sync works on scry.belle.fyi. In development, set VITE_SYNC_URL to try it.</p>
+        <h3>{t('sync.title')}</h3>
+        <p className="hint">{t('sync.unavailable')}</p>
       </div>
     );
   }
@@ -49,43 +50,40 @@ export default function SyncSettings({ sync, startSetup }) {
 
   return (
     <div className="sync">
-      <h3>Sync</h3>
+      <h3>{t('sync.title')}</h3>
       {sync.isOn ? (
         <SyncOn sync={sync} now={now} />
       ) : (
         <>
           {step === null && (
             <>
-              <p className="hint">
-                See the same data on your phone and laptop. Everything is encrypted on this device with a passphrase
-                only you know, before it leaves.
-              </p>
-              <button onClick={begin}>Sync between devices</button>
+              <p className="hint">{t('sync.intro')}</p>
+              <button onClick={begin}>{t('sync.start')}</button>
             </>
           )}
-          {step === 'checking' && <p className="hint">Checking…</p>}
+          {step === 'checking' && <p className="hint">{t('sync.checking')}</p>}
           {step === 'sign-in' && (
             <>
-              <p className="hint">First, sign in with your email. You will get a code, then come straight back here.</p>
+              <p className="hint">{t('sync.signInFirst')}</p>
               <div className="sync-actions">
-                <button onClick={() => sync.signIn({ continueSetup: true })}>Sign in</button>
-                <button className="quiet" onClick={() => setStep(null)}>Cancel</button>
+                <button onClick={() => sync.signIn({ continueSetup: true })}>{t('sync.signIn')}</button>
+                <button className="quiet" onClick={() => setStep(null)}>{t('cancel')}</button>
               </div>
             </>
           )}
           {step === 'choose' && (
             <PassphraseForm
               isNew
-              intro="Choose a sync passphrase. You will enter it once on each device you sync."
-              submitLabel="Turn on sync"
+              intro={t('sync.choosePassphrase')}
+              submitLabel={t('sync.turnOn')}
               onSubmit={finishSetup}
               onCancel={() => setStep(null)}
             />
           )}
           {step === 'enter' && (
             <PassphraseForm
-              intro="Sync is already set up on another device. Enter the sync passphrase you chose there. Your data on this device is combined with it, nothing is lost."
-              submitLabel="Turn on sync"
+              intro={t('sync.enterPassphrase')}
+              submitLabel={t('sync.turnOn')}
               onSubmit={finishSetup}
               onCancel={() => setStep(null)}
             />
@@ -102,7 +100,7 @@ function SyncOn({ sync, now }) {
   const [isStartingOver, setIsStartingOver] = useState(false);
 
   async function turnOff() {
-    if (!confirm('Turn off sync on this device? Your data stays here, and other devices keep syncing.')) return;
+    if (!confirm(t('sync.turnOffConfirm'))) return;
     await sync.turnOff();
   }
 
@@ -111,26 +109,26 @@ function SyncOn({ sync, now }) {
       <p className={`sync-status ${['synced', 'syncing'].includes(state) ? '' : 'is-problem'}`}>{describeStatus(state, syncedAt, now, message)}</p>
       {state === 'signed-out' && (
         <div className="sync-actions">
-          <button onClick={() => sync.signIn()}>Sign in again</button>
+          <button onClick={() => sync.signIn()}>{t('sync.signInAgain')}</button>
         </div>
       )}
       {state === 'wrong-passphrase' && !isStartingOver && (
         <>
           <PassphraseForm
-            intro="The passphrase may have been changed on another device. Enter the current one."
-            submitLabel="Continue syncing"
+            intro={t('sync.passphraseChanged')}
+            submitLabel={t('sync.continue')}
             onSubmit={(passphrase) => sync.enterPassphraseAgain(passphrase)}
           />
           <button className="link" onClick={() => setIsStartingOver(true)}>
-            Forgot the passphrase?
+            {t('sync.forgotPassphrase')}
           </button>
         </>
       )}
       {state === 'wrong-passphrase' && isStartingOver && (
         <PassphraseForm
           isNew
-          intro="Start over: the server's copy is replaced with the data on this device, under a new passphrase. Anything only on your other devices is not included, and they will ask for the new passphrase."
-          submitLabel="Replace and start over"
+          intro={t('sync.startOverIntro')}
+          submitLabel={t('sync.startOver')}
           onSubmit={async (passphrase) => {
             await sync.startOver(passphrase);
             setIsStartingOver(false);
@@ -141,11 +139,11 @@ function SyncOn({ sync, now }) {
       <div className="sync-actions">
         {state !== 'wrong-passphrase' && (
           <button onClick={() => sync.syncNow()} disabled={state === 'syncing'}>
-            Sync now
+            {t('sync.now')}
           </button>
         )}
         <button className="quiet" onClick={turnOff}>
-          Turn off sync on this device
+          {t('sync.turnOff')}
         </button>
       </div>
     </>
@@ -161,15 +159,15 @@ function PassphraseForm({ isNew = false, intro, submitLabel, onSubmit, onCancel 
 
   async function submit(event) {
     event.preventDefault();
-    if (isNew && passphrase.length < MIN_PASSPHRASE_LENGTH) return setProblem(`Use at least ${MIN_PASSPHRASE_LENGTH} characters.`);
-    if (isNew && passphrase !== repeated) return setProblem('The two passphrases are not the same.');
-    if (isNew && !understood) return setProblem('Tick the box to confirm you have read the warning.');
+    if (isNew && passphrase.length < MIN_PASSPHRASE_LENGTH) return setProblem(t('sync.passphraseTooShort', MIN_PASSPHRASE_LENGTH));
+    if (isNew && passphrase !== repeated) return setProblem(t('sync.passphrasesDiffer'));
+    if (isNew && !understood) return setProblem(t('sync.confirmWarning'));
     setProblem(null);
     setIsWorking(true);
     try {
       await onSubmit(passphrase);
     } catch (error) {
-      setProblem(error instanceof WrongPassphraseError ? 'That passphrase is not right. Try again.' : describeProblem(error));
+      setProblem(error instanceof WrongPassphraseError ? t('sync.wrongPassphrase') : describeProblem(error));
       setIsWorking(false);
     }
   }
@@ -178,32 +176,29 @@ function PassphraseForm({ isNew = false, intro, submitLabel, onSubmit, onCancel 
     <form className="passphrase-form" onSubmit={submit}>
       <p className="hint">{intro}</p>
       <label>
-        Passphrase
+        {t('passphrase')}
         <input type="password" autoComplete={isNew ? 'new-password' : 'current-password'} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoFocus />
       </label>
       {isNew && (
         <>
           <label>
-            Same again
+            {t('sync.sameAgain')}
             <input type="password" autoComplete="new-password" value={repeated} onChange={(e) => setRepeated(e.target.value)} />
           </label>
-          <p className="warning">
-            There is no way to recover a forgotten passphrase. Nobody can reset it, not even the server: without it, the
-            synced copy and encrypted exports cannot be read. Keep it in your password manager.
-          </p>
+          <p className="warning">{t('sync.noRecovery')}</p>
           <label className="checkbox">
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-            I understand a forgotten passphrase cannot be recovered
+            {t('sync.understood')}
           </label>
         </>
       )}
       <div className="sync-actions">
         <button type="submit" disabled={isWorking}>
-          {isWorking ? 'Working…' : submitLabel}
+          {isWorking ? t('sync.working') : submitLabel}
         </button>
         {onCancel && (
           <button type="button" className="quiet" onClick={onCancel} disabled={isWorking}>
-            Cancel
+            {t('cancel')}
           </button>
         )}
       </div>
@@ -213,37 +208,37 @@ function PassphraseForm({ isNew = false, intro, submitLabel, onSubmit, onCancel 
 }
 
 function describeStatus(state, syncedAt, now, message) {
-  const last = syncedAt ? ` Last synced ${formatAgo(syncedAt, now)}.` : '';
+  const last = syncedAt ? t('sync.lastSynced', formatAgo(syncedAt, now)) : '';
   switch (state) {
     case 'syncing':
-      return 'Syncing…';
+      return t('sync.syncing');
     case 'synced':
-      return `Synced ${formatAgo(syncedAt, now)}.`;
+      return t('sync.synced', formatAgo(syncedAt, now));
     case 'offline':
-      return `Not synced: the sync server cannot be reached. Your changes are saved here and sync when it is back.${last}`;
+      return t('sync.offline') + last;
     case 'signed-out':
-      return `Not synced: signed out. Your changes are saved here and sync once you sign in again.${last}`;
+      return t('sync.signedOut') + last;
     case 'wrong-passphrase':
-      return 'Not synced: wrong passphrase on this device.';
+      return t('sync.wrongPassphraseHere');
     default:
-      return `Not synced: ${message ?? 'something went wrong'}.${last}`;
+      return t('sync.failed', message ?? t('sync.somethingWrong')) + last;
   }
 }
 
 export function formatAgo(time, now) {
   const minutes = Math.floor((now - time) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return t('sync.justNow');
+  if (minutes < 60) return t('sync.minutesAgo', minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-  return `on ${new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  if (hours < 24) return t('sync.hoursAgo', hours);
+  return t('sync.onDate', new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }));
 }
 
 function describeProblem(error) {
   const status = describeFailure(error, null);
-  if (status.state === 'offline') return 'The sync server cannot be reached right now. Try again later.';
-  if (status.state === 'signed-out') return 'You are signed out. Try again to sign in.';
-  return status.message ?? 'Something went wrong.';
+  if (status.state === 'offline') return t('sync.serverUnreachable');
+  if (status.state === 'signed-out') return t('sync.signedOutTryAgain');
+  return status.message ?? t('sync.somethingWentWrong');
 }
 
 function useNow(intervalMs) {

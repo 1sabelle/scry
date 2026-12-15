@@ -4,6 +4,7 @@ import { OfflineError, SYNC_URL, ServerError, SignedOutError, createSyncApi } fr
 import { WrongPassphraseError } from './sync/crypto.js';
 import { APP, enableSync, resetSync, synchronize } from './sync/engine.js';
 import { mergeData } from './sync/merge.js';
+import { t } from './language.js';
 
 const EDIT_DELAY_MS = 2000;
 const SETUP_FLAG = 'scry.syncSetup';
@@ -181,5 +182,5 @@ export function describeFailure(error, syncedAt) {
   if (error instanceof OfflineError) return { state: 'offline', syncedAt };
   if (error instanceof WrongPassphraseError) return { state: 'wrong-passphrase', syncedAt };
   if (error instanceof ServerError) return { state: 'error', syncedAt, message: error.message };
-  return { state: 'error', syncedAt, message: error?.message ?? 'Something went wrong.' };
+  return { state: 'error', syncedAt, message: error?.message ?? t('sync.somethingWentWrong') };
 }

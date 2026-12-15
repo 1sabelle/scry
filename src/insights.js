@@ -6,12 +6,12 @@ export const MIN_DAYS_TO_COMPARE = 3;
 
 // The timeframes patterns can be viewed over, ending today. All time has no fixed length.
 export const TIMEFRAMES = [
-  { id: 'week', label: 'Past week', dayCount: 7 },
-  { id: 'month', label: 'Past month', dayCount: 30 },
-  { id: '3-months', label: 'Past 3 months', dayCount: 91 },
-  { id: '6-months', label: 'Past 6 months', dayCount: 182 },
-  { id: 'year', label: 'Past year', dayCount: 365 },
-  { id: 'all-time', label: 'All time', dayCount: null },
+  { id: 'week', dayCount: 7 },
+  { id: 'month', dayCount: 30 },
+  { id: '3-months', dayCount: 91 },
+  { id: '6-months', dayCount: 182 },
+  { id: 'year', dayCount: 365 },
+  { id: 'all-time', dayCount: null },
 ];
 
 // How many days the timeframe covers, ending `today`. All time reaches back to the first logged day.

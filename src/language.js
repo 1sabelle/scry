@@ -1,0 +1,500 @@
+// The app's own text in each language it speaks, and the language chosen. The choice is remembered on this device,
+// apart from the logged data (it is neither synced nor exported); until one is chosen, it follows the browser.
+// What the user typed (emotions, tags, habits, notes) is never translated.
+const LANGUAGE_KEY = 'scry.language';
+
+export const LANGUAGES = [
+  { id: 'en', name: 'English' },
+  { id: 'sv', name: 'Svenska' },
+];
+
+// The words for emotions, tags and activities, by the data field that holds them.
+export const KIND_NOUNS = {
+  en: {
+    emotions: { one: 'emotion', a: 'an emotion', other: 'emotions', title: 'Emotions' },
+    tags: { one: 'tag', a: 'a tag', other: 'tags', title: 'Tags' },
+    activities: { one: 'activity', a: 'an activity', other: 'activities', title: 'Activities' },
+  },
+  sv: {
+    emotions: { one: 'känsla', a: 'en känsla', other: 'känslor', title: 'Känslor' },
+    tags: { one: 'tagg', a: 'en tagg', other: 'taggar', title: 'Taggar' },
+    activities: { one: 'aktivitet', a: 'en aktivitet', other: 'aktiviteter', title: 'Aktiviteter' },
+  },
+};
+
+export const MESSAGES = {
+  en: {
+    'mood.1': 'awful',
+    'mood.2': 'low',
+    'mood.3': 'okay',
+    'mood.4': 'good',
+    'mood.5': 'great',
+    'mood.neutral': 'neutral',
+    'days': (count) => (count === 1 ? '1 day' : `${count} days`),
+    'checkIns': (count) => (count === 1 ? '1 check-in' : `${count} check-ins`),
+    'percent': (percent) => `${percent}%`,
+    'cancel': 'Cancel',
+    'delete': 'Delete',
+    'archive': 'Archive',
+    'restore': 'Restore',
+    'passphrase': 'Passphrase',
+
+    'app.saveFailed': 'Could not save to browser storage. Turn on sync or export your data to keep it.',
+    'app.dailyTasks': 'Daily tasks',
+    'app.storedAndSynced': 'Stored in this browser and synced, encrypted with your passphrase, to your other devices.',
+    'app.storedHere': 'Everything stays in this browser. Nothing is sent anywhere.',
+
+    'summary.today': 'Today',
+    'summary.noCheckInsYet': 'No check-ins yet',
+    'summary.last7Days': 'Last 7 days',
+    'summary.nothingLogged': 'Nothing logged',
+    'summary.averageOf5': (average) => `Average ${average} of 5`,
+    'summary.checkInStreak': 'Check-in streak',
+    'summary.startStreak': 'Check in to start one',
+    'summary.daysToMilestone': (count, milestone) => `${count === 1 ? '1 more day' : `${count} more days`} to ${milestone}`,
+    'summary.checkedInToday': 'Checked in today',
+    'summary.keepStreak': 'Check in today to keep it',
+    'summary.habitsToday': 'Habits today',
+    'summary.doneOf': (done, due) => `${done} of ${due}`,
+    'summary.addHabits': 'Add habits under Settings',
+    'summary.noneDueToday': 'None due today',
+    'summary.done': 'done',
+
+    'search.title': 'Search',
+    'search.placeholder': 'Search notes, gratitudes and successes',
+    'search.noMatch': (query) => `Nothing matches "${query}".`,
+
+    'calendar.previousMonth': 'Previous month',
+    'calendar.nextMonth': 'Next month',
+    'calendar.dailyLine': 'Gratitude or success',
+    'calendar.dailyLineWritten': 'gratitude or success written',
+    'calendar.habitDone': 'Habit done',
+
+    'dailyLine.gratitude': 'Grateful for',
+    'dailyLine.gratitudePlaceholder': 'One thing you are grateful for today',
+    'dailyLine.success': 'Daily success',
+    'dailyLine.successPlaceholder': 'One thing that went well today',
+
+    'habits.title': 'Habits',
+    'habits.none': 'No habits yet. Add some under Settings and data.',
+    'habits.noneDue': 'No habits due on this day.',
+    'habits.notDoneYet': 'not done yet',
+    'habits.frequency': (percent, firstDoneDate, doneThisMonth) =>
+      `Done on ${percent}% of its days since ${firstDoneDate}, and ${doneThisMonth} days this month`,
+    'habits.streak': (streak) => `${streak}-day streak`,
+    'habits.thisMonth': (count) => `${count} this month`,
+
+    'log.title': 'Daily log',
+    'log.empty': 'Nothing logged on this day yet.',
+    'log.edit': 'Edit',
+    'log.editing': 'Editing',
+    'log.logActivity': 'Log activity',
+    'log.newCheckIn': 'New check-in',
+    'log.doneAt': 'Done at',
+    'log.notePlaceholder': 'A note (optional)',
+    'log.note': 'Note',
+    'log.time': 'Time',
+    'log.activity': 'Activity',
+
+    'checkIn.title': 'Check-in',
+    'checkIn.discard': 'Discard this check-in?',
+    'checkIn.resize': 'Resize the check-in sheet',
+    'checkIn.close': 'Close',
+    'checkIn.editAt': (time) => `Edit the ${time} check-in`,
+    'checkIn.howAreYou': 'How are you feeling?',
+    'checkIn.notePlaceholder': 'A note about this moment (optional)',
+    'checkIn.save': 'Save check-in',
+    'checkIn.checkIn': 'Check in',
+
+    'picker.remove': (name) => `Remove ${name}`,
+    'picker.placeholder': (kind) => `Type ${kind.a}`,
+    'picker.add': (name) => `Add "${name}"`,
+    'picker.showAll': (count) => `Show all ${count}`,
+    'picker.showFewer': 'Show fewer',
+
+    'patterns.title': 'Patterns',
+    'patterns.empty': 'Check in and tick off habits for a while, and patterns will show here.',
+    'timeframe.week': 'Past week',
+    'timeframe.month': 'Past month',
+    'timeframe.3-months': 'Past 3 months',
+    'timeframe.6-months': 'Past 6 months',
+    'timeframe.year': 'Past year',
+    'timeframe.all-time': 'All time',
+    'patterns.mood': 'Mood',
+    'patterns.noCheckIns': 'no check-ins',
+    'patterns.medianMood': (mood, median) => `${mood} (median ${median})`,
+    'patterns.notDue': 'not due',
+    'patterns.done': 'done',
+    'patterns.notDone': 'not done',
+    'patterns.doneOfDays': (done, due) => `done ${done} of ${due} days`,
+    'patterns.moodAndHabits': 'Mood and habits',
+    'patterns.moodAndHabitsHint': "Average mood on days you did each habit versus days you didn't, since you first did it in this timeframe.",
+    'patterns.moodAndActivities': 'Mood and activities',
+    'patterns.moodAndActivitiesHint': "Average mood on days you did each activity versus days you didn't, since you first did it in this timeframe.",
+    'patterns.habit': 'Habit',
+    'patterns.activity': 'Activity',
+    'patterns.doneHeading': 'Done',
+    'patterns.moodWhenDone': 'Mood when done',
+    'patterns.moodWhenNot': 'Mood when not',
+    'patterns.needsDays': (min, done, skipped) => `Needs ${min} days each way (${done} done, ${skipped} not)`,
+    'patterns.emotions': 'Emotions',
+    'patterns.noEmotions': 'No emotions picked in check-ins yet.',
+    'patterns.moodAndTags': 'Mood and tags',
+    'patterns.noTags': 'No tags picked in check-ins yet.',
+    'patterns.moodAndTagsHint': 'Average mood of the check-ins you picked each tag in.',
+
+    'settings.title': 'Settings and data',
+    'settings.language': 'Language',
+    'settings.unnamedHabit': 'Unnamed habit',
+    'settings.deleteHabit': (name, count) => `Delete "${name}" and its ${count} logged days? Archive it instead to keep the history.`,
+    'settings.habits': 'Habits',
+    'settings.habitName': 'Habit name',
+    'settings.newHabit': 'New habit',
+    'settings.addHabit': 'Add habit',
+    'settings.daysDue': 'Days due',
+    'settings.pickedHowAdded': 'typing them in a check-in',
+    'settings.pickedUses': 'check-ins',
+    'settings.pickedDeletion': (count) => `remove it from ${count} check-ins`,
+    'settings.pickedCount': (count) => (count === 1 ? 'Picked in 1 check-in' : `Picked in ${count} check-ins`),
+    'settings.doneHowAdded': 'logging them in the daily log',
+    'settings.doneUses': 'logged activities',
+    'settings.doneDeletion': (count) => `its ${count} logged activities`,
+    'settings.doneCount': (count) => (count === 1 ? 'Logged once' : `Logged ${count} times`),
+    'settings.unnamedOption': (kind) => `unnamed ${kind.one}`,
+    'settings.merge': (name, count, uses) => `Merge into the existing "${name}"? Its ${count} ${uses} will use "${name}" instead.`,
+    'settings.deleteUnusedConfirm': (count, kind, names) => `Delete ${count} unused ${kind.other}? ${names}`,
+    'settings.deleteOption': (name, deletion) => `Delete "${name}" and ${deletion}? Archive it instead to keep the history.`,
+    'settings.optionsHint': (kind, howAdded, uses) =>
+      `New ${kind.other} are added by ${howAdded}. Renaming ${kind.a} renames it in past ${uses} too, and giving it the name of another merges the two.`,
+    'settings.optionName': (kind) => `Name of the ${kind.one}`,
+    'settings.allInUse': (kind) => `Every ${kind.one} is in use`,
+    'settings.deleteUnusedHint': (kind) => `Delete the ${kind.other} nothing uses`,
+    'settings.deleteAllUnused': 'Delete all unused',
+    'settings.deleteAllUnusedCount': (count) => `Delete all unused (${count})`,
+    'settings.dayStart': 'Start of day',
+    'settings.dayStartHint': 'Check-ins before this time count towards the day before, so a late night stays part of the evening it belongs to.',
+    'settings.backups': 'Backups',
+    'settings.backupsSynced': 'Your data is stored in this browser and synced, encrypted, to your other devices. Exports are encrypted with your sync passphrase: keep it, or they cannot be opened.',
+    'settings.backupsLocal': 'Your data is stored only in this browser. Exports are encrypted with your sync passphrase, so turn on sync to export.',
+    'settings.export': 'Export',
+    'settings.import': 'Import',
+    'settings.otherAppBackup': (app) => `this is a backup from ${app}, not Scry.`,
+    'settings.couldNotRead': (fileName, reason) => `Could not read "${fileName}": ${reason}`,
+    'settings.replaceConfirm': (count, fileName) => `Replace your current data with ${count} logged days from "${fileName}"?`,
+    'settings.imported': (count) => `Imported ${count} days.`,
+    'settings.skipped': (problem) => `Skipped ${problem}`,
+    'settings.wrongFilePassphrase': 'That passphrase does not open this file.',
+    'settings.encryptedFile': (fileName) => `"${fileName}" is encrypted. Enter the sync passphrase it was exported with.`,
+    'settings.opening': 'Opening…',
+    'settings.open': 'Open',
+
+    'sync.title': 'Sync',
+    'sync.unavailable': 'Sync works on scry.belle.fyi. In development, set VITE_SYNC_URL to try it.',
+    'sync.intro': 'See the same data on your phone and laptop. Everything is encrypted on this device with a passphrase only you know, before it leaves.',
+    'sync.start': 'Sync between devices',
+    'sync.checking': 'Checking…',
+    'sync.signInFirst': 'First, sign in with your email. You will get a code, then come straight back here.',
+    'sync.signIn': 'Sign in',
+    'sync.choosePassphrase': 'Choose a sync passphrase. You will enter it once on each device you sync.',
+    'sync.turnOn': 'Turn on sync',
+    'sync.enterPassphrase': 'Sync is already set up on another device. Enter the sync passphrase you chose there. Your data on this device is combined with it, nothing is lost.',
+    'sync.turnOffConfirm': 'Turn off sync on this device? Your data stays here, and other devices keep syncing.',
+    'sync.signInAgain': 'Sign in again',
+    'sync.passphraseChanged': 'The passphrase may have been changed on another device. Enter the current one.',
+    'sync.continue': 'Continue syncing',
+    'sync.forgotPassphrase': 'Forgot the passphrase?',
+    'sync.startOverIntro': "Start over: the server's copy is replaced with the data on this device, under a new passphrase. Anything only on your other devices is not included, and they will ask for the new passphrase.",
+    'sync.startOver': 'Replace and start over',
+    'sync.now': 'Sync now',
+    'sync.turnOff': 'Turn off sync on this device',
+    'sync.passphraseTooShort': (min) => `Use at least ${min} characters.`,
+    'sync.passphrasesDiffer': 'The two passphrases are not the same.',
+    'sync.confirmWarning': 'Tick the box to confirm you have read the warning.',
+    'sync.wrongPassphrase': 'That passphrase is not right. Try again.',
+    'sync.sameAgain': 'Same again',
+    'sync.noRecovery': 'There is no way to recover a forgotten passphrase. Nobody can reset it, not even the server: without it, the synced copy and encrypted exports cannot be read. Keep it in your password manager.',
+    'sync.understood': 'I understand a forgotten passphrase cannot be recovered',
+    'sync.working': 'Working…',
+    'sync.lastSynced': (ago) => ` Last synced ${ago}.`,
+    'sync.syncing': 'Syncing…',
+    'sync.synced': (ago) => `Synced ${ago}.`,
+    'sync.offline': 'Not synced: the sync server cannot be reached. Your changes are saved here and sync when it is back.',
+    'sync.signedOut': 'Not synced: signed out. Your changes are saved here and sync once you sign in again.',
+    'sync.wrongPassphraseHere': 'Not synced: wrong passphrase on this device.',
+    'sync.failed': (reason) => `Not synced: ${reason}.`,
+    'sync.somethingWrong': 'something went wrong',
+    'sync.justNow': 'just now',
+    'sync.minutesAgo': (count) => (count === 1 ? '1 minute ago' : `${count} minutes ago`),
+    'sync.hoursAgo': (count) => (count === 1 ? '1 hour ago' : `${count} hours ago`),
+    'sync.onDate': (date) => `on ${date}`,
+    'sync.serverUnreachable': 'The sync server cannot be reached right now. Try again later.',
+    'sync.signedOutTryAgain': 'You are signed out. Try again to sign in.',
+    'sync.somethingWentWrong': 'Something went wrong.',
+    'sync.keptSavingRetry': 'Another device kept saving at the same moment. Sync will try again.',
+    'sync.keptSavingTryAgain': 'Another device kept saving at the same moment. Try again.',
+  },
+  sv: {
+    'mood.1': 'hemskt',
+    'mood.2': 'dåligt',
+    'mood.3': 'okej',
+    'mood.4': 'bra',
+    'mood.5': 'toppen',
+    'mood.neutral': 'neutralt',
+    'days': (count) => (count === 1 ? '1 dag' : `${count} dagar`),
+    'checkIns': (count) => (count === 1 ? '1 incheckning' : `${count} incheckningar`),
+    'percent': (percent) => `${percent} %`,
+    'cancel': 'Avbryt',
+    'delete': 'Ta bort',
+    'archive': 'Arkivera',
+    'restore': 'Återställ',
+    'passphrase': 'Lösenfras',
+
+    'app.saveFailed': 'Kunde inte spara i webbläsarens lagring. Slå på synkning eller exportera din data för att behålla den.',
+    'app.dailyTasks': 'Dagens uppgifter',
+    'app.storedAndSynced': 'Sparas i den här webbläsaren och synkas, krypterat med din lösenfras, till dina andra enheter.',
+    'app.storedHere': 'Allt stannar i den här webbläsaren. Inget skickas någonstans.',
+
+    'summary.today': 'Idag',
+    'summary.noCheckInsYet': 'Inga incheckningar än',
+    'summary.last7Days': 'Senaste 7 dagarna',
+    'summary.nothingLogged': 'Inget loggat',
+    'summary.averageOf5': (average) => `Snitt ${average} av 5`,
+    'summary.checkInStreak': 'Dagar i rad',
+    'summary.startStreak': 'Checka in för att börja',
+    'summary.daysToMilestone': (count, milestone) => `${count === 1 ? '1 dag' : `${count} dagar`} kvar till ${milestone}`,
+    'summary.checkedInToday': 'Incheckad idag',
+    'summary.keepStreak': 'Checka in idag för att hålla i',
+    'summary.habitsToday': 'Vanor idag',
+    'summary.doneOf': (done, due) => `${done} av ${due}`,
+    'summary.addHabits': 'Lägg till vanor under Inställningar',
+    'summary.noneDueToday': 'Inga idag',
+    'summary.done': 'klara',
+
+    'search.title': 'Sök',
+    'search.placeholder': 'Sök i anteckningar, tacksamheter och framgångar',
+    'search.noMatch': (query) => `Inget matchar "${query}".`,
+
+    'calendar.previousMonth': 'Föregående månad',
+    'calendar.nextMonth': 'Nästa månad',
+    'calendar.dailyLine': 'Tacksamhet eller framgång',
+    'calendar.dailyLineWritten': 'tacksamhet eller framgång skriven',
+    'calendar.habitDone': 'Vana gjord',
+
+    'dailyLine.gratitude': 'Tacksam för',
+    'dailyLine.gratitudePlaceholder': 'En sak du är tacksam för idag',
+    'dailyLine.success': 'Dagens framgång',
+    'dailyLine.successPlaceholder': 'En sak som gick bra idag',
+
+    'habits.title': 'Vanor',
+    'habits.none': 'Inga vanor än. Lägg till några under Inställningar och data.',
+    'habits.noneDue': 'Inga vanor den här dagen.',
+    'habits.notDoneYet': 'inte gjord än',
+    'habits.frequency': (percent, firstDoneDate, doneThisMonth) =>
+      `Gjord ${percent} % av sina dagar sedan ${firstDoneDate}, och ${doneThisMonth} dagar den här månaden`,
+    'habits.streak': (streak) => `${streak} dagar i rad`,
+    'habits.thisMonth': (count) => `${count} denna månad`,
+
+    'log.title': 'Dagslogg',
+    'log.empty': 'Inget loggat den här dagen än.',
+    'log.edit': 'Redigera',
+    'log.editing': 'Redigerar',
+    'log.logActivity': 'Logga aktivitet',
+    'log.newCheckIn': 'Ny incheckning',
+    'log.doneAt': 'Gjord kl.',
+    'log.notePlaceholder': 'En anteckning (valfri)',
+    'log.note': 'Anteckning',
+    'log.time': 'Tid',
+    'log.activity': 'Aktivitet',
+
+    'checkIn.title': 'Incheckning',
+    'checkIn.discard': 'Släng den här incheckningen?',
+    'checkIn.resize': 'Ändra bredd på incheckningspanelen',
+    'checkIn.close': 'Stäng',
+    'checkIn.editAt': (time) => `Redigera incheckningen kl. ${time}`,
+    'checkIn.howAreYou': 'Hur mår du?',
+    'checkIn.notePlaceholder': 'En anteckning om stunden (valfri)',
+    'checkIn.save': 'Spara incheckning',
+    'checkIn.checkIn': 'Checka in',
+
+    'picker.remove': (name) => `Ta bort ${name}`,
+    'picker.placeholder': (kind) => `Skriv ${kind.a}`,
+    'picker.add': (name) => `Lägg till "${name}"`,
+    'picker.showAll': (count) => `Visa alla ${count}`,
+    'picker.showFewer': 'Visa färre',
+
+    'patterns.title': 'Mönster',
+    'patterns.empty': 'Checka in och bocka av vanor ett tag, så visas mönster här.',
+    'timeframe.week': 'Senaste veckan',
+    'timeframe.month': 'Senaste månaden',
+    'timeframe.3-months': 'Senaste 3 månaderna',
+    'timeframe.6-months': 'Senaste 6 månaderna',
+    'timeframe.year': 'Senaste året',
+    'timeframe.all-time': 'All tid',
+    'patterns.mood': 'Humör',
+    'patterns.noCheckIns': 'inga incheckningar',
+    'patterns.medianMood': (mood, median) => `${mood} (median ${median})`,
+    'patterns.notDue': 'inte aktuell',
+    'patterns.done': 'gjord',
+    'patterns.notDone': 'inte gjord',
+    'patterns.doneOfDays': (done, due) => `gjord ${done} av ${due} dagar`,
+    'patterns.moodAndHabits': 'Humör och vanor',
+    'patterns.moodAndHabitsHint': 'Snitthumör de dagar du gjorde varje vana jämfört med dagarna du inte gjorde den, sedan du först gjorde den i den här perioden.',
+    'patterns.moodAndActivities': 'Humör och aktiviteter',
+    'patterns.moodAndActivitiesHint': 'Snitthumör de dagar du gjorde varje aktivitet jämfört med dagarna du inte gjorde den, sedan du först gjorde den i den här perioden.',
+    'patterns.habit': 'Vana',
+    'patterns.activity': 'Aktivitet',
+    'patterns.doneHeading': 'Gjord',
+    'patterns.moodWhenDone': 'Humör när gjord',
+    'patterns.moodWhenNot': 'Humör när inte',
+    'patterns.needsDays': (min, done, skipped) => `Behöver ${min} dagar av varje (${done} gjord, ${skipped} inte)`,
+    'patterns.emotions': 'Känslor',
+    'patterns.noEmotions': 'Inga känslor valda i incheckningar än.',
+    'patterns.moodAndTags': 'Humör och taggar',
+    'patterns.noTags': 'Inga taggar valda i incheckningar än.',
+    'patterns.moodAndTagsHint': 'Snitthumör för incheckningarna du valde varje tagg i.',
+
+    'settings.title': 'Inställningar och data',
+    'settings.language': 'Språk',
+    'settings.unnamedHabit': 'Namnlös vana',
+    'settings.deleteHabit': (name, count) => `Ta bort "${name}" och dess ${count} loggade dagar? Arkivera den i stället för att behålla historiken.`,
+    'settings.habits': 'Vanor',
+    'settings.habitName': 'Vanans namn',
+    'settings.newHabit': 'Ny vana',
+    'settings.addHabit': 'Lägg till vana',
+    'settings.daysDue': 'Dagar',
+    'settings.pickedHowAdded': 'att skriva in dem i en incheckning',
+    'settings.pickedUses': 'incheckningar',
+    'settings.pickedDeletion': (count) => `ta bort den från ${count} incheckningar`,
+    'settings.pickedCount': (count) => (count === 1 ? 'Vald i 1 incheckning' : `Vald i ${count} incheckningar`),
+    'settings.doneHowAdded': 'att logga dem i dagsloggen',
+    'settings.doneUses': 'loggade aktiviteter',
+    'settings.doneDeletion': (count) => `dess ${count} loggade aktiviteter`,
+    'settings.doneCount': (count) => (count === 1 ? 'Loggad en gång' : `Loggad ${count} gånger`),
+    'settings.unnamedOption': (kind) => `namnlös ${kind.one}`,
+    'settings.merge': (name, count, uses) => `Slå ihop med befintliga "${name}"? Dess ${count} ${uses} använder "${name}" i stället.`,
+    'settings.deleteUnusedConfirm': (count, kind, names) => `Ta bort ${count} oanvända ${kind.other}? ${names}`,
+    'settings.deleteOption': (name, deletion) => `Ta bort "${name}" och ${deletion}? Arkivera den i stället för att behålla historiken.`,
+    'settings.optionsHint': (kind, howAdded, uses) =>
+      `Nya ${kind.other} läggs till genom ${howAdded}. Byter du namn på ${kind.a} byts det även i tidigare ${uses}, och ger du den namnet på en annan slås de ihop.`,
+    'settings.optionName': (kind) => `Namn på ${kind.one}`,
+    'settings.allInUse': (kind) => `Varje ${kind.one} används`,
+    'settings.deleteUnusedHint': (kind) => `Ta bort de ${kind.other} som inget använder`,
+    'settings.deleteAllUnused': 'Ta bort alla oanvända',
+    'settings.deleteAllUnusedCount': (count) => `Ta bort alla oanvända (${count})`,
+    'settings.dayStart': 'Dagen börjar',
+    'settings.dayStartHint': 'Incheckningar före den här tiden räknas till dagen innan, så en sen natt hör till kvällen den hör ihop med.',
+    'settings.backups': 'Säkerhetskopior',
+    'settings.backupsSynced': 'Din data sparas i den här webbläsaren och synkas, krypterad, till dina andra enheter. Exporter krypteras med din synklösenfras: spara den, annars går de inte att öppna.',
+    'settings.backupsLocal': 'Din data sparas bara i den här webbläsaren. Exporter krypteras med din synklösenfras, så slå på synkning för att exportera.',
+    'settings.export': 'Exportera',
+    'settings.import': 'Importera',
+    'settings.otherAppBackup': (app) => `det här är en säkerhetskopia från ${app}, inte Scry.`,
+    'settings.couldNotRead': (fileName, reason) => `Kunde inte läsa "${fileName}": ${reason}`,
+    'settings.replaceConfirm': (count, fileName) => `Ersätta din nuvarande data med ${count} loggade dagar från "${fileName}"?`,
+    'settings.imported': (count) => `Importerade ${count} dagar.`,
+    'settings.skipped': (problem) => `Hoppade över ${problem}`,
+    'settings.wrongFilePassphrase': 'Den lösenfrasen öppnar inte filen.',
+    'settings.encryptedFile': (fileName) => `"${fileName}" är krypterad. Ange synklösenfrasen den exporterades med.`,
+    'settings.opening': 'Öppnar…',
+    'settings.open': 'Öppna',
+
+    'sync.title': 'Synkning',
+    'sync.unavailable': 'Synkning fungerar på scry.belle.fyi. Under utveckling, sätt VITE_SYNC_URL för att prova.',
+    'sync.intro': 'Se samma data på mobilen och datorn. Allt krypteras på den här enheten med en lösenfras som bara du känner till, innan det lämnar den.',
+    'sync.start': 'Synka mellan enheter',
+    'sync.checking': 'Kontrollerar…',
+    'sync.signInFirst': 'Logga först in med din e-post. Du får en kod och kommer sedan direkt tillbaka hit.',
+    'sync.signIn': 'Logga in',
+    'sync.choosePassphrase': 'Välj en synklösenfras. Du anger den en gång på varje enhet du synkar.',
+    'sync.turnOn': 'Slå på synkning',
+    'sync.enterPassphrase': 'Synkning är redan igång på en annan enhet. Ange synklösenfrasen du valde där. Din data på den här enheten slås ihop med den, inget går förlorat.',
+    'sync.turnOffConfirm': 'Stänga av synkning på den här enheten? Din data stannar här, och andra enheter fortsätter synka.',
+    'sync.signInAgain': 'Logga in igen',
+    'sync.passphraseChanged': 'Lösenfrasen kan ha ändrats på en annan enhet. Ange den nuvarande.',
+    'sync.continue': 'Fortsätt synka',
+    'sync.forgotPassphrase': 'Glömt lösenfrasen?',
+    'sync.startOverIntro': 'Börja om: serverns kopia ersätts med datan på den här enheten, under en ny lösenfras. Det som bara finns på dina andra enheter tas inte med, och de kommer att be om den nya lösenfrasen.',
+    'sync.startOver': 'Ersätt och börja om',
+    'sync.now': 'Synka nu',
+    'sync.turnOff': 'Stäng av synkning på den här enheten',
+    'sync.passphraseTooShort': (min) => `Använd minst ${min} tecken.`,
+    'sync.passphrasesDiffer': 'De två lösenfraserna är inte likadana.',
+    'sync.confirmWarning': 'Kryssa i rutan för att bekräfta att du har läst varningen.',
+    'sync.wrongPassphrase': 'Den lösenfrasen stämmer inte. Försök igen.',
+    'sync.sameAgain': 'Samma igen',
+    'sync.noRecovery': 'Det går inte att få tillbaka en glömd lösenfras. Ingen kan återställa den, inte ens servern: utan den går den synkade kopian och krypterade exporter inte att läsa. Spara den i din lösenordshanterare.',
+    'sync.understood': 'Jag förstår att en glömd lösenfras inte går att få tillbaka',
+    'sync.working': 'Arbetar…',
+    'sync.lastSynced': (ago) => ` Senast synkad ${ago}.`,
+    'sync.syncing': 'Synkar…',
+    'sync.synced': (ago) => `Synkad ${ago}.`,
+    'sync.offline': 'Inte synkad: synkservern går inte att nå. Dina ändringar sparas här och synkas när den är tillbaka.',
+    'sync.signedOut': 'Inte synkad: utloggad. Dina ändringar sparas här och synkas när du loggar in igen.',
+    'sync.wrongPassphraseHere': 'Inte synkad: fel lösenfras på den här enheten.',
+    'sync.failed': (reason) => `Inte synkad: ${reason}.`,
+    'sync.somethingWrong': 'något gick fel',
+    'sync.justNow': 'nyss',
+    'sync.minutesAgo': (count) => (count === 1 ? 'för 1 minut sedan' : `för ${count} minuter sedan`),
+    'sync.hoursAgo': (count) => (count === 1 ? 'för 1 timme sedan' : `för ${count} timmar sedan`),
+    'sync.onDate': (date) => `den ${date}`,
+    'sync.serverUnreachable': 'Synkservern går inte att nå just nu. Försök igen senare.',
+    'sync.signedOutTryAgain': 'Du är utloggad. Försök igen för att logga in.',
+    'sync.somethingWentWrong': 'Något gick fel.',
+    'sync.keptSavingRetry': 'En annan enhet sparade hela tiden samtidigt. Synkningen försöker igen.',
+    'sync.keptSavingTryAgain': 'En annan enhet sparade hela tiden samtidigt. Försök igen.',
+  },
+};
+
+let current = loadLanguage();
+
+function loadLanguage() {
+  try {
+    const savedId = globalThis.localStorage?.getItem(LANGUAGE_KEY);
+    if (isLanguage(savedId)) return savedId;
+  } catch {
+    /* no storage: fall back to the browser */
+  }
+  return globalThis.navigator?.language?.toLowerCase().startsWith('sv') ? 'sv' : 'en';
+}
+
+function isLanguage(id) {
+  return LANGUAGES.some((language) => language.id === id);
+}
+
+export function currentLanguage() {
+  return current;
+}
+
+// Switches the app's text and remembers the choice on this device. The page shows it once it renders again.
+export function chooseLanguage(id) {
+  current = id;
+  document.documentElement.lang = id;
+  try {
+    localStorage.setItem(LANGUAGE_KEY, id);
+  } catch {
+    /* it is only a convenience; the browser's language shows next time */
+  }
+}
+
+// The text for `key` in the current language; a message that takes values is given `values`.
+export function t(key, ...values) {
+  const message = MESSAGES[current][key];
+  return typeof message === 'function' ? message(...values) : message;
+}
+
+// The words for emotions, tags or activities, by the data field that holds them.
+export function kindNouns(optionsField) {
+  return KIND_NOUNS[current][optionsField];
+}
+
+// The locale dates and numbers are written in. English follows the browser's own English (so British dates stay British).
+export function locale() {
+  if (current === 'sv') return 'sv-SE';
+  const browserLanguage = globalThis.navigator?.language;
+  return browserLanguage?.toLowerCase().startsWith('en') ? browserLanguage : 'en';
+}
+
+// A number with exactly `fractionDigits` decimals, written the current language's way: "3.5" or "3,5".
+export function formatDecimal(value, fractionDigits = 1, options = {}) {
+  return value.toLocaleString(locale(), { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits, ...options });
+}

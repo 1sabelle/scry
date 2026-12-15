@@ -41,11 +41,13 @@ describe('mergeData', () => {
 
   it('drops ticks and picks of a habit or emotion deleted on another device', () => {
     const habit = { id: 'h1', name: 'Walk', archived: false, updatedAt: 1 };
+    const calm = { id: 'calm', name: 'calm', archived: false };
+    const sad = { id: 'sad', name: 'sad', archived: false };
     const phone = withDays(
       { [DATE]: dayWith({ habitsDone: [{ habitId: 'h1', time: '08:00', updatedAt: 9 }], checkIns: [checkIn('c1', '08:00', 3, 9, { emotions: ['calm', 'sad'] })] }) },
-      { habits: [habit] },
+      { habits: [habit], emotions: [calm, sad] },
     );
-    const laptop = withDays({}, { emotions: EMPTY_DATA.emotions.filter((e) => e.id !== 'sad'), tombstones: { 'habit:h1': 5, 'emotion:sad': 5 } });
+    const laptop = withDays({}, { emotions: [calm], tombstones: { 'habit:h1': 5, 'emotion:sad': 5 } });
     const merged = mergeData(phone, laptop);
     expect(merged.habits).toEqual([]);
     expect(merged.days[DATE].habitsDone).toEqual([]);

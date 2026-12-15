@@ -1,6 +1,7 @@
 import { PAST_DAY_TIME, isHabitDone, isHabitScheduled } from './days.js';
 import { formatShort, nowTime } from './dates.js';
 import { habitFrequency, streakEnding } from './insights.js';
+import { t } from './language.js';
 
 // A streak shows beside a habit from this many days in a row, when looking at today.
 const MIN_STREAK_SHOWN = 2;
@@ -20,11 +21,11 @@ export default function Habits({ habits, days, today, isToday, date, day, onChan
 
   return (
     <fieldset className="habits">
-      <legend>Habits</legend>
+      <legend>{t('habits.title')}</legend>
       {activeHabits.length === 0 ? (
-        <p className="empty">No habits yet. Add some under Settings and data.</p>
+        <p className="empty">{t('habits.none')}</p>
       ) : shownHabits.length === 0 ? (
-        <p className="empty">No habits due on this day.</p>
+        <p className="empty">{t('habits.noneDue')}</p>
       ) : (
         <div className="habit-list">
           {shownHabits.map((habit) => {
@@ -52,12 +53,12 @@ export default function Habits({ habits, days, today, isToday, date, day, onChan
 // How often the habit is done, over all time and this month.
 function HabitStats({ frequency, streak }) {
   const { firstDoneDate, shareOfDaysDone, doneDaysThisMonth } = frequency;
-  if (shareOfDaysDone === null) return <span className="habit-stats">not done yet</span>;
+  if (shareOfDaysDone === null) return <span className="habit-stats">{t('habits.notDoneYet')}</span>;
   const percentDone = Math.round(shareOfDaysDone * 100);
   return (
-    <span className="habit-stats" title={`Done on ${percentDone}% of its days since ${formatShort(firstDoneDate)}, and ${doneDaysThisMonth} days this month`}>
-      {streak !== null && `${streak}-day streak · `}
-      {percentDone}% · {doneDaysThisMonth} this month
+    <span className="habit-stats" title={t('habits.frequency', percentDone, formatShort(firstDoneDate), doneDaysThisMonth)}>
+      {streak !== null && `${t('habits.streak', streak)} · `}
+      {t('percent', percentDone)} · {t('habits.thisMonth', doneDaysThisMonth)}
     </span>
   );
 }

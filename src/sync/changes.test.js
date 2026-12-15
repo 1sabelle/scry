@@ -45,9 +45,11 @@ describe('recordChanges', () => {
   });
 
   it('records a deleted habit, emotion, tag or activity, and stamps the start of day', () => {
-    const before = { ...EMPTY_DATA, habits: [{ id: 'h1', name: 'Walk', archived: false }] };
-    const after = recordChanges(before, { ...before, habits: [], emotions: EMPTY_DATA.emotions.slice(1), dayStartTime: '04:00' }, 300);
-    expect(after.tombstones).toEqual({ 'habit:h1': 300, [`emotion:${EMPTY_DATA.emotions[0].id}`]: 300 });
+    const calm = { id: 'calm', name: 'calm', archived: false };
+    const sad = { id: 'sad', name: 'sad', archived: false };
+    const before = { ...EMPTY_DATA, habits: [{ id: 'h1', name: 'Walk', archived: false }], emotions: [calm, sad] };
+    const after = recordChanges(before, { ...before, habits: [], emotions: [sad], dayStartTime: '04:00' }, 300);
+    expect(after.tombstones).toEqual({ 'habit:h1': 300, 'emotion:calm': 300 });
     expect(after.dayStartTimeUpdatedAt).toBe(300);
     expect(after.tags).toBe(before.tags);
   });

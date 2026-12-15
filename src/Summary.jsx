@@ -1,13 +1,10 @@
 import { averageMood, isHabitDone, isHabitScheduled, moodLabel } from './days.js';
 import { averageMoodOver, streakEnding } from './insights.js';
+import { formatDecimal, t } from './language.js';
 
 // Streak lengths worth looking forward to; within a few days of one, the summary says so.
 const STREAK_MILESTONES = [3, 7, 14, 30, 50, 75, 100, 150, 200, 300, 365];
 const DAYS_TO_MILESTONE_SHOWN = 3;
-
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
 
 function describeMood(mood) {
   return mood === null ? '-' : moodLabel(Math.round(mood));
@@ -15,11 +12,11 @@ function describeMood(mood) {
 
 // A nudge under the streak: the next milestone when it is close, or what keeps the streak going.
 function describeStreak(streak, hasCheckedInToday) {
-  if (streak === 0) return 'Check in to start one';
+  if (streak === 0) return t('summary.startStreak');
   const nextMilestone = STREAK_MILESTONES.find((milestone) => milestone > streak);
   const daysToMilestone = nextMilestone - streak;
-  if (daysToMilestone <= DAYS_TO_MILESTONE_SHOWN) return `${plural(daysToMilestone, 'more day')} to ${nextMilestone}`;
-  return hasCheckedInToday ? 'Checked in today' : 'Check in today to keep it';
+  if (daysToMilestone <= DAYS_TO_MILESTONE_SHOWN) return t('summary.daysToMilestone', daysToMilestone, nextMilestone);
+  return hasCheckedInToday ? t('summary.checkedInToday') : t('summary.keepStreak');
 }
 
 export default function Summary({ data, today }) {
@@ -35,24 +32,24 @@ export default function Summary({ data, today }) {
   return (
     <section className="summary">
       <div className={`stat ${todayMood !== null ? `mood-${Math.round(todayMood)}` : ''}`}>
-        <span className="label">Today</span>
+        <span className="label">{t('summary.today')}</span>
         <span className="value">{describeMood(todayMood)}</span>
-        <span className="detail">{checkInCount === 0 ? 'No check-ins yet' : plural(checkInCount, 'check-in')}</span>
+        <span className="detail">{checkInCount === 0 ? t('summary.noCheckInsYet') : t('checkIns', checkInCount)}</span>
       </div>
       <div className={`stat ${weekMood !== null ? `mood-${Math.round(weekMood)}` : ''}`}>
-        <span className="label">Last 7 days</span>
+        <span className="label">{t('summary.last7Days')}</span>
         <span className="value">{describeMood(weekMood)}</span>
-        <span className="detail">{weekMood === null ? 'Nothing logged' : `Average ${weekMood.toFixed(1)} of 5`}</span>
+        <span className="detail">{weekMood === null ? t('summary.nothingLogged') : t('summary.averageOf5', formatDecimal(weekMood))}</span>
       </div>
       <div className="stat streak">
-        <span className="label">Check-in streak</span>
-        <span className="value">{checkInStreak === 0 ? '-' : plural(checkInStreak, 'day')}</span>
+        <span className="label">{t('summary.checkInStreak')}</span>
+        <span className="value">{checkInStreak === 0 ? '-' : t('days', checkInStreak)}</span>
         <span className="detail">{describeStreak(checkInStreak, checkInCount > 0)}</span>
       </div>
       <div className="stat habits">
-        <span className="label">Habits today</span>
-        <span className="value">{habitsDueToday.length === 0 ? '-' : `${habitsDoneToday} of ${habitsDueToday.length}`}</span>
-        <span className="detail">{activeHabits.length === 0 ? 'Add habits under Settings' : habitsDueToday.length === 0 ? 'None due today' : 'done'}</span>
+        <span className="label">{t('summary.habitsToday')}</span>
+        <span className="value">{habitsDueToday.length === 0 ? '-' : t('summary.doneOf', habitsDoneToday, habitsDueToday.length)}</span>
+        <span className="detail">{activeHabits.length === 0 ? t('summary.addHabits') : habitsDueToday.length === 0 ? t('summary.noneDueToday') : t('summary.done')}</span>
       </div>
     </section>
   );

@@ -1,5 +1,8 @@
+import { locale } from './language.js';
+
 // Dates are handled as ISO day strings ("2026-11-18") and computed in UTC,
 // so daylight saving changes never shift a day.
+
 const MS_PER_DAY = 86400000;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -47,7 +50,7 @@ export function weekdayMondayFirst(isoDate) {
 }
 
 export function formatShort(isoDate) {
-  return new Date(parseIso(isoDate)).toLocaleDateString(undefined, {
+  return new Date(parseIso(isoDate)).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
@@ -55,7 +58,7 @@ export function formatShort(isoDate) {
 }
 
 export function formatLong(isoDate) {
-  return new Date(parseIso(isoDate)).toLocaleDateString(undefined, {
+  return new Date(parseIso(isoDate)).toLocaleDateString(locale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -65,11 +68,17 @@ export function formatLong(isoDate) {
 }
 
 export function formatMonth(year, monthIndex) {
-  return new Date(Date.UTC(year, monthIndex, 1)).toLocaleDateString(undefined, {
+  return new Date(Date.UTC(year, monthIndex, 1)).toLocaleDateString(locale(), {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   });
+}
+
+// The weekdays' names, Monday first, in the current language: width "long" gives Monday, "short" Mon.
+export function weekdayNames(width) {
+  const firstMonday = Date.UTC(2024, 0, 1);
+  return Array.from({ length: 7 }, (_, i) => new Date(firstMonday + i * MS_PER_DAY).toLocaleDateString(locale(), { weekday: width, timeZone: 'UTC' }));
 }
 
 // The current local time as "HH:MM".

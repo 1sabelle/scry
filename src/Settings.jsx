@@ -1,35 +1,33 @@
 import { useState } from 'react';
 import { EVERY_WEEKDAY, countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
-import { todayIso } from './dates.js';
+import { todayIso, weekdayNames } from './dates.js';
+import { LANGUAGES, kindNouns, t } from './language.js';
 import { parseData } from './storage.js';
 import { WrongPassphraseError, decryptDocument, deriveKey, encryptDocument, fromBase64, isEnvelope, toBase64 } from './sync/crypto.js';
 import { APP } from './sync/engine.js';
 import SyncSettings from './SyncSettings.jsx';
 
-// A habit's name may be cleared while typing; one left empty gets this name so it stays valid.
-// Emotions, tags and activities get "unnamed emotion", "unnamed tag" and "unnamed activity" the same way.
-const UNNAMED_HABIT = 'Unnamed habit';
-// By weekday, 0 for Monday: what a habit's weekdays show as, and their names for screen readers.
-const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
 // sync comes from useSync. startSyncSetup is true right after signing in during sync setup, so the section opens.
-export default function Settings({ data, onReplace, sync, startSyncSetup }) {
+// language is the id of the app's language, and onLanguageChange(id) switches it.
+export default function Settings({ data, onReplace, sync, startSyncSetup, language, onLanguageChange }) {
   return (
     <details className="settings" open={startSyncSetup || undefined}>
-      <summary>Settings and data</summary>
+      <summary>{t('settings.title')}</summary>
       <div className="settings-group">
         <SyncSettings sync={sync} startSetup={startSyncSetup} />
       </div>
       <DayStartSettings data={data} onReplace={onReplace} />
+      <LanguageSettings language={language} onChange={onLanguageChange} />
       <HabitSettings data={data} onReplace={onReplace} />
-      <OptionSettings data={data} onReplace={onReplace} title="Activities" optionsField="activities" singular="activity" usage={ACTIVITIES_DONE} />
-      <OptionSettings data={data} onReplace={onReplace} title="Emotions" optionsField="emotions" singular="emotion" usage={pickedInCheckIns('emotions')} />
-      <OptionSettings data={data} onReplace={onReplace} title="Tags" optionsField="tags" singular="tag" usage={pickedInCheckIns('tags')} />
+      <OptionSettings data={data} onReplace={onReplace} optionsField="activities" usage={activitiesDone()} />
+      <OptionSettings data={data} onReplace={onReplace} optionsField="emotions" usage={pickedInCheckIns('emotions')} />
+      <OptionSettings data={data} onReplace={onReplace} optionsField="tags" usage={pickedInCheckIns('tags')} />
       <DataSettings data={data} onReplace={onReplace} sync={sync} />
     </details>
   );
 }
 
+// A habit's name may be cleared while typing; one left empty gets the name "Unnamed habit" so it stays valid.
 function HabitSettings({ data, onReplace }) {
   const [newName, setNewName] = useState('');
   const updateHabit = (id, change) =>
@@ -45,7 +43,7 @@ function HabitSettings({ data, onReplace }) {
   // Deleting a habit also removes it from every day it was ticked off. Archiving keeps that history.
   function deleteHabit(habit) {
     const doneDayCount = Object.values(data.days).filter((day) => isHabitDone(day, habit.id)).length;
-    if (!confirm(`Delete "${habit.name}" and its ${doneDayCount} logged days? Archive it instead to keep the history.`)) return;
+    if (!confirm(t('settings.deleteHabit', habit.name, doneDayCount))) return;
     const days = {};
     for (const [date, day] of Object.entries(data.days)) days[date] = { ...day, habitsDone: day.habitsDone.filter((done) => done.habitId !== habit.id) };
     onReplace({ ...data, habits: data.habits.filter((h) => h.id !== habit.id), days });
@@ -53,37 +51,38 @@ function HabitSettings({ data, onReplace }) {
 
   return (
     <details className="settings-group" open>
-      <summary>Habits</summary>
+      <summary>{t('settings.habits')}</summary>
       {data.habits.map((habit) => (
         <div key={habit.id} className={`habit-setting ${habit.archived ? 'is-archived' : ''}`}>
           <input
             value={habit.name}
             onChange={(e) => updateHabit(habit.id, { name: e.target.value })}
-            onBlur={() => !habit.name.trim() && updateHabit(habit.id, { name: UNNAMED_HABIT })}
-            aria-label="Habit name"
+            onBlur={() => !habit.name.trim() && updateHabit(habit.id, { name: t('settings.unnamedHabit') })}
+            aria-label={t('settings.habitName')}
           />
-          <button onClick={() => updateHabit(habit.id, { archived: !habit.archived })}>{habit.archived ? 'Restore' : 'Archive'}</button>
-          <button onClick={() => deleteHabit(habit)}>Delete</button>
+          <button onClick={() => updateHabit(habit.id, { archived: !habit.archived })}>{habit.archived ? t('restore') : t('archive')}</button>
+          <button onClick={() => deleteHabit(habit)}>{t('delete')}</button>
           <HabitWeekdays weekdays={habit.weekdays} onChange={(weekdays) => updateHabit(habit.id, { weekdays })} />
         </div>
       ))}
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); addHabit(); }}>
-        <input placeholder="New habit" value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <button type="submit" disabled={!newName.trim()}>Add habit</button>
+        <input placeholder={t('settings.newHabit')} value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <button type="submit" disabled={!newName.trim()}>{t('settings.addHabit')}</button>
       </form>
     </details>
   );
 }
 
-// The weekdays a habit is due, each toggled on or off. The last one left cannot be turned off.
+// The weekdays a habit is due, each toggled on or off, shown by their first letter. The last one left cannot be turned off.
 function HabitWeekdays({ weekdays, onChange }) {
+  const weekdayNamesMondayFirst = weekdayNames('long');
   function toggle(weekday) {
     const isDue = weekdays.includes(weekday);
     onChange(isDue ? weekdays.filter((due) => due !== weekday) : [...weekdays, weekday].sort((a, b) => a - b));
   }
 
   return (
-    <div className="habit-weekdays" role="group" aria-label="Days due">
+    <div className="habit-weekdays" role="group" aria-label={t('settings.daysDue')}>
       {EVERY_WEEKDAY.map((weekday) => {
         const isDue = weekdays.includes(weekday);
         const isOnlyDay = isDue && weekdays.length === 1;
@@ -92,12 +91,12 @@ function HabitWeekdays({ weekdays, onChange }) {
             key={weekday}
             className={`chip small ${isDue ? 'on' : ''}`}
             aria-pressed={isDue}
-            aria-label={WEEKDAY_NAMES[weekday]}
-            title={WEEKDAY_NAMES[weekday]}
+            aria-label={weekdayNamesMondayFirst[weekday]}
+            title={weekdayNamesMondayFirst[weekday]}
             disabled={isOnlyDay}
             onClick={() => toggle(weekday)}
           >
-            {WEEKDAY_NAMES[weekday][0]}
+            {weekdayNamesMondayFirst[weekday][0].toUpperCase()}
           </button>
         );
       })}
@@ -109,26 +108,29 @@ function HabitWeekdays({ weekdays, onChange }) {
 // `replaceUses(days, replaceIds)` passes every use's ids through `replaceIds`; an id it leaves out is no longer used there.
 function pickedInCheckIns(optionsField) {
   return {
-    howAdded: 'typing them in a check-in',
-    uses: 'check-ins',
+    howAdded: t('settings.pickedHowAdded'),
+    uses: t('settings.pickedUses'),
     countUses: (days) => countPicks(days, optionsField),
     replaceUses: (days, replaceIds) => replacePicks(days, optionsField, replaceIds),
-    describeDeletion: (count) => `remove it from ${count} check-ins`,
-    describeCount: (count) => (count === 1 ? 'Picked in 1 check-in' : `Picked in ${count} check-ins`),
+    describeDeletion: (count) => t('settings.pickedDeletion', count),
+    describeCount: (count) => t('settings.pickedCount', count),
   };
 }
 
-const ACTIVITIES_DONE = {
-  howAdded: 'logging them in the daily log',
-  uses: 'logged activities',
-  countUses: countActivitiesDone,
-  replaceUses: replaceActivitiesDone,
-  describeDeletion: (count) => `its ${count} logged activities`,
-  describeCount: (count) => (count === 1 ? 'Logged once' : `Logged ${count} times`),
-};
+function activitiesDone() {
+  return {
+    howAdded: t('settings.doneHowAdded'),
+    uses: t('settings.doneUses'),
+    countUses: countActivitiesDone,
+    replaceUses: replaceActivitiesDone,
+    describeDeletion: (count) => t('settings.doneDeletion', count),
+    describeCount: (count) => t('settings.doneCount', count),
+  };
+}
 
 // The emotions, tags or activities kept in `data[optionsField]`, used as `usage` describes.
-function OptionSettings({ data, onReplace, title, optionsField, singular, usage }) {
+function OptionSettings({ data, onReplace, optionsField, usage }) {
+  const kind = kindNouns(optionsField);
   const options = data[optionsField];
   const useCounts = usage.countUses(data.days);
   const updateOption = (id, change) =>
@@ -137,10 +139,10 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
   // A name left empty becomes "unnamed emotion". A name another emotion already has offers to merge the two.
   function finishRenaming(option) {
     const name = normaliseOptionName(option.name);
-    if (!name) return updateOption(option.id, { name: `unnamed ${singular}` });
+    if (!name) return updateOption(option.id, { name: t('settings.unnamedOption', kind) });
     const namesake = findOptionByName(options.filter((other) => other.id !== option.id), name);
     const useCount = useCounts.get(option.id) ?? 0;
-    if (namesake && confirm(`Merge into the existing "${namesake.name}"? Its ${useCount} ${usage.uses} will use "${namesake.name}" instead.`))
+    if (namesake && confirm(t('settings.merge', namesake.name, useCount, usage.uses)))
       return mergeOption(option, namesake);
     updateOption(option.id, { name });
   }
@@ -154,7 +156,7 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
   const unused = options.filter((option) => !useCounts.has(option.id));
   function deleteUnused() {
     const names = unused.map((option) => `"${option.name}"`).join(', ');
-    if (!confirm(`Delete ${unused.length} unused ${title.toLowerCase()}? ${names}`)) return;
+    if (!confirm(t('settings.deleteUnusedConfirm', unused.length, kind, names))) return;
     const unusedIds = new Set(unused.map((option) => option.id));
     onReplace({ ...data, [optionsField]: options.filter((option) => !unusedIds.has(option.id)) });
   }
@@ -162,28 +164,25 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
   // Deleting an option also removes it from everywhere it was used. Archiving keeps that history.
   function deleteOption(option) {
     const useCount = useCounts.get(option.id) ?? 0;
-    if (!confirm(`Delete "${option.name}" and ${usage.describeDeletion(useCount)}? Archive it instead to keep the history.`)) return;
+    if (!confirm(t('settings.deleteOption', option.name, usage.describeDeletion(useCount)))) return;
     const days = usage.replaceUses(data.days, (ids) => ids.filter((id) => id !== option.id));
     onReplace({ ...data, [optionsField]: options.filter((o) => o.id !== option.id), days });
   }
 
   return (
     <details className="settings-group" open>
-      <summary>{title}</summary>
-      <p className="hint">
-        New {title.toLowerCase()} are added by {usage.howAdded}. Renaming {article(singular)} {singular} renames it in past {usage.uses} too, and
-        giving it the name of another merges the two.
-      </p>
+      <summary>{kind.title}</summary>
+      <p className="hint">{t('settings.optionsHint', kind, usage.howAdded, usage.uses)}</p>
       {options.map((option) => (
         <div key={option.id} className={`option-setting ${option.archived ? 'is-archived' : ''}`}>
           <input
             value={option.name}
             onChange={(e) => updateOption(option.id, { name: e.target.value.toLowerCase() })}
             onBlur={() => finishRenaming(option)}
-            aria-label={`Name of the ${singular}`}
+            aria-label={t('settings.optionName', kind)}
           />
-          <button onClick={() => updateOption(option.id, { archived: !option.archived })}>{option.archived ? 'Restore' : 'Archive'}</button>
-          <button onClick={() => deleteOption(option)}>Delete</button>
+          <button onClick={() => updateOption(option.id, { archived: !option.archived })}>{option.archived ? t('restore') : t('archive')}</button>
+          <button onClick={() => deleteOption(option)}>{t('delete')}</button>
           <UseCount description={usage.describeCount(useCounts.get(option.id) ?? 0)} count={useCounts.get(option.id) ?? 0} />
         </div>
       ))}
@@ -191,9 +190,9 @@ function OptionSettings({ data, onReplace, title, optionsField, singular, usage 
         <button
           onClick={deleteUnused}
           disabled={unused.length === 0}
-          title={unused.length === 0 ? `Every ${singular} is in use` : `Delete the ${title.toLowerCase()} nothing uses`}
+          title={unused.length === 0 ? t('settings.allInUse', kind) : t('settings.deleteUnusedHint', kind)}
         >
-          {unused.length === 0 ? 'Delete all unused' : `Delete all unused (${unused.length})`}
+          {unused.length === 0 ? t('settings.deleteAllUnused') : t('settings.deleteAllUnusedCount', unused.length)}
         </button>
       </div>
     </details>
@@ -220,21 +219,39 @@ function UseCount({ count, description }) {
   return <span className="picked-count" title={description} aria-label={description}>{count}</span>;
 }
 
-function article(word) {
-  return /^[aeiou]/.test(word) ? 'an' : 'a';
-}
-
 function DayStartSettings({ data, onReplace }) {
   return (
     <div className="settings-group">
-      <h3>Start of day</h3>
-      <p className="hint">Check-ins before this time count towards the day before, so a late night stays part of the evening it belongs to.</p>
+      <h3>{t('settings.dayStart')}</h3>
+      <p className="hint">{t('settings.dayStartHint')}</p>
       <input
         type="time"
         value={data.dayStartTime}
         onChange={(e) => e.target.value && onReplace({ ...data, dayStartTime: e.target.value })}
-        aria-label="Start of day"
+        aria-label={t('settings.dayStart')}
       />
+    </div>
+  );
+}
+
+// Each language is named in itself, so it can be found whichever one the app is in.
+function LanguageSettings({ language, onChange }) {
+  return (
+    <div className="settings-group">
+      <h3>{t('settings.language')}</h3>
+      <div className="chips">
+        {LANGUAGES.map((candidate) => (
+          <button
+            key={candidate.id}
+            lang={candidate.id}
+            className={`chip small ${candidate.id === language ? 'on' : ''}`}
+            aria-pressed={candidate.id === language}
+            onClick={() => onChange(candidate.id)}
+          >
+            {candidate.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -266,13 +283,13 @@ function DataSettings({ data, onReplace, sync }) {
     try {
       const json = JSON.parse(await file.text());
       if (!isEnvelope(json)) return replaceWith(json, file.name);
-      if (json.app !== undefined && json.app !== APP) throw new Error(`this is a backup from ${json.app}, not Scry.`);
+      if (json.app !== undefined && json.app !== APP) throw new Error(t('settings.otherAppBackup', json.app));
       const own = sync.credentials();
       if (own && toBase64(own.salt) === json.salt) return replaceWith(await decryptDocument(own.key, json, APP), file.name);
       setImportMessages([]);
       setLockedImport({ envelope: json, name: file.name });
     } catch (error) {
-      setImportMessages([`Could not read "${file.name}": ${error.message}`]);
+      setImportMessages([t('settings.couldNotRead', file.name, error.message)]);
     }
   }
 
@@ -288,26 +305,22 @@ function DataSettings({ data, onReplace, sync }) {
     try {
       const { data: imported, errors } = parseData(json);
       const dayCount = Object.keys(imported.days).length;
-      if (!confirm(`Replace your current data with ${dayCount} logged days from "${fileName}"?`)) return;
+      if (!confirm(t('settings.replaceConfirm', dayCount, fileName))) return;
       onReplace(imported);
-      setImportMessages([`Imported ${dayCount} days.`, ...errors.map((error) => `Skipped ${error}`)]);
+      setImportMessages([t('settings.imported', dayCount), ...errors.map((error) => t('settings.skipped', error))]);
     } catch (error) {
-      setImportMessages([`Could not read "${fileName}": ${error.message}`]);
+      setImportMessages([t('settings.couldNotRead', fileName, error.message)]);
     }
   }
 
   return (
     <div className="settings-group">
-      <h3>Backups</h3>
-      <p className="hint">
-        {sync.isOn
-          ? 'Your data is stored in this browser and synced, encrypted, to your other devices. Exports are encrypted with your sync passphrase: keep it, or they cannot be opened.'
-          : 'Your data is stored only in this browser. Exports are encrypted with your sync passphrase, so turn on sync to export.'}
-      </p>
+      <h3>{t('settings.backups')}</h3>
+      <p className="hint">{sync.isOn ? t('settings.backupsSynced') : t('settings.backupsLocal')}</p>
       <div className="data-actions">
-        <button onClick={exportData} disabled={!sync.isOn}>Export</button>
+        <button onClick={exportData} disabled={!sync.isOn}>{t('settings.export')}</button>
         <label className="button">
-          Import
+          {t('settings.import')}
           <input type="file" accept="application/json,.json" onChange={importData} hidden />
         </label>
       </div>
@@ -335,21 +348,21 @@ function UnlockForm({ name, onUnlock, onCancel }) {
     try {
       await onUnlock(passphrase);
     } catch (error) {
-      setProblem(error instanceof WrongPassphraseError ? 'That passphrase does not open this file.' : error.message);
+      setProblem(error instanceof WrongPassphraseError ? t('settings.wrongFilePassphrase') : error.message);
       setIsWorking(false);
     }
   }
 
   return (
     <form className="passphrase-form" onSubmit={submit}>
-      <p className="hint">"{name}" is encrypted. Enter the sync passphrase it was exported with.</p>
+      <p className="hint">{t('settings.encryptedFile', name)}</p>
       <label>
-        Passphrase
+        {t('passphrase')}
         <input type="password" autoComplete="current-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoFocus />
       </label>
       <div className="sync-actions">
-        <button type="submit" disabled={isWorking}>{isWorking ? 'Opening…' : 'Open'}</button>
-        <button type="button" className="quiet" onClick={onCancel} disabled={isWorking}>Cancel</button>
+        <button type="submit" disabled={isWorking}>{isWorking ? t('settings.opening') : t('settings.open')}</button>
+        <button type="button" className="quiet" onClick={onCancel} disabled={isWorking}>{t('cancel')}</button>
       </div>
       {problem && <p className="warning">{problem}</p>}
     </form>

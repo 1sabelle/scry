@@ -1,4 +1,5 @@
 import { DAILY_LINES } from './days.js';
+import { t } from './language.js';
 
 // Every piece of writing whose text contains `query`, ignoring case: check-in and activity notes and each
 // day's gratitude and success. Newest day first, and within a day in the order they are shown.
@@ -16,6 +17,6 @@ function writingOn(date, day) {
   return [
     ...day.checkIns.map((checkIn) => ({ id: checkIn.id, date, label: checkIn.time, text: checkIn.note })),
     ...day.activitiesDone.map((done) => ({ id: done.id, date, label: done.time, text: done.note })),
-    ...DAILY_LINES.map((line) => ({ id: `${date}-${line.field}`, date, label: line.label, text: day[line.field] })),
+    ...DAILY_LINES.map((line) => ({ id: `${date}-${line.field}`, date, label: t(line.labelKey), text: day[line.field] })),
   ].filter((piece) => piece.text.trim() !== '');
 }

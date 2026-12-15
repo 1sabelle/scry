@@ -1,4 +1,4 @@
-import { DEFAULT_EMOTIONS, DEFAULT_TAGS, EVERY_WEEKDAY, MOOD_LEVELS, isEmptyDay } from './days.js';
+import { EVERY_WEEKDAY, MOOD_LEVELS, isEmptyDay } from './days.js';
 import { MIDNIGHT, isIsoDate } from './dates.js';
 import { idbDelete, idbGet, idbPut, openDatabase } from './idb.js';
 
@@ -13,10 +13,22 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 // The tombstones sync records for removed units: see sync/changes.js.
 const TOMBSTONE_PATTERN = /^((habit|emotion|tag|activity|checkIn|activityDone):.+|habitDone:\d{4}-\d{2}-\d{2}:.+|line:\d{4}-\d{2}-\d{2}:(gratitude|success))$/;
 
+// The emotions and tags every check-in had to pick from before they became editable. Their names double as ids,
+// which is what those check-ins stored, so data saved back then gets them to keep its check-ins pointing at them.
+// Tags were called activities until activities became entries of their own.
+export const LEGACY_EMOTIONS = [
+  'calm', 'content', 'grateful', 'hopeful', 'proud', 'excited', 'loved', 'focused',
+  'tired', 'bored', 'lonely', 'anxious', 'stressed', 'overwhelmed', 'frustrated', 'sad',
+].map((name) => ({ id: name, name, archived: false }));
+export const LEGACY_TAGS = [
+  'work', 'study', 'exercise', 'outdoors', 'friends', 'family', 'partner', 'rest', 'chores', 'reading', 'gaming', 'screen time',
+].map((name) => ({ id: name, name, archived: false }));
+
+// A new user starts with nothing: every habit, emotion, tag and activity is their own.
 export const EMPTY_DATA = {
   habits: [],
-  emotions: DEFAULT_EMOTIONS,
-  tags: DEFAULT_TAGS,
+  emotions: [],
+  tags: [],
   activities: [],
   dayStartTime: MIDNIGHT,
   days: {},
@@ -147,9 +159,9 @@ export function parseData(savedJson) {
   const json = savedJson.tags === undefined ? renameActivitiesToTags(savedJson) : savedJson;
   const errors = [];
   const habits = parseList(json.habits, 'habits', errors, collectHabitErrors, stamped(normalizeHabit));
-  // Data saved before emotions or tags became editable has none of them, and starts with the default ones.
-  const emotions = json.emotions === undefined ? DEFAULT_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectOptionErrors, stamped(normalizeOption));
-  const tags = json.tags === undefined ? DEFAULT_TAGS : parseList(json.tags, 'tags', errors, collectOptionErrors, stamped(normalizeOption));
+  // Data saved before emotions or tags became editable has none of them, and gets the ones it picked from then.
+  const emotions = json.emotions === undefined ? LEGACY_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectOptionErrors, stamped(normalizeOption));
+  const tags = json.tags === undefined ? LEGACY_TAGS : parseList(json.tags, 'tags', errors, collectOptionErrors, stamped(normalizeOption));
   const activities = parseList(json.activities, 'activities', errors, collectOptionErrors, stamped(normalizeOption));
   const dayStartTime = parseDayStartTime(json.dayStartTime, errors);
   const habitIds = new Set(habits.map((habit) => habit.id));

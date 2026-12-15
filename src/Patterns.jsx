@@ -13,6 +13,7 @@ import {
   periodsEnding,
   timeframeDayCount,
 } from './insights.js';
+import { formatDecimal, t } from './language.js';
 
 // The chosen timeframe is remembered in this browser, apart from the logged data (it is not exported).
 const TIMEFRAME_KEY = 'scry.patterns.timeframe';
@@ -38,10 +39,6 @@ function saveTimeframeId(timeframeId) {
 // Roughly how many date labels fit under the grid.
 const TICKS_SHOWN = 6;
 
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
-
 // Middling periods are grey rather than coloured, so the good and bad stretches stand out.
 function moodClass(medianMood) {
   if (medianMood === null) return '';
@@ -49,8 +46,9 @@ function moodClass(medianMood) {
 }
 
 function describeMedianMood(medianMood) {
-  if (medianMood === null) return 'no check-ins';
-  return `${isNeutralMood(medianMood) ? 'neutral' : moodLabel(Math.round(medianMood))} (median ${medianMood})`;
+  if (medianMood === null) return t('patterns.noCheckIns');
+  const mood = isNeutralMood(medianMood) ? t('mood.neutral') : moodLabel(Math.round(medianMood));
+  return t('patterns.medianMood', mood, formatDecimal(medianMood, Number.isInteger(medianMood) ? 0 : 1));
 }
 
 function describePeriod(dates) {
@@ -74,9 +72,9 @@ export default function Patterns({ data, today, onSelect }) {
 
   return (
     <details className="patterns collapsible" open>
-      <summary>Patterns</summary>
+      <summary>{t('patterns.title')}</summary>
       {!hasAnything ? (
-        <p className="empty">Check in and tick off habits for a while, and patterns will show here.</p>
+        <p className="empty">{t('patterns.empty')}</p>
       ) : (
         <>
           <div className="chips timeframes">
@@ -90,13 +88,13 @@ export default function Patterns({ data, today, onSelect }) {
                   saveTimeframeId(candidate.id);
                 }}
               >
-                {candidate.label}
+                {t(`timeframe.${candidate.id}`)}
               </button>
             ))}
           </div>
           <p className="readout">{hovered ?? ' '}</p>
           <div className="pattern-grid" style={{ gridTemplateColumns: `max-content repeat(${periods.length}, minmax(4px, 1fr))` }}>
-            <span className="pattern-label">Mood</span>
+            <span className="pattern-label">{t('patterns.mood')}</span>
             {periods.map((dates) => {
               const mood = medianMoodOn(days, dates);
               return (
@@ -114,23 +112,23 @@ export default function Patterns({ data, today, onSelect }) {
 
           {habitComparisons.length > 0 && (
             <>
-              <h3>Mood and habits</h3>
-              <p className="subheading">Average mood on days you did each habit versus days you didn't, since you first did it in this timeframe.</p>
-              <ComparisonTable heading="Habit" rows={habitComparisons.map((comparison) => ({ ...comparison, id: comparison.habit.id, name: comparison.habit.name }))} />
+              <h3>{t('patterns.moodAndHabits')}</h3>
+              <p className="subheading">{t('patterns.moodAndHabitsHint')}</p>
+              <ComparisonTable heading={t('patterns.habit')} rows={habitComparisons.map((comparison) => ({ ...comparison, id: comparison.habit.id, name: comparison.habit.name }))} />
             </>
           )}
 
           {activityComparisons.length > 0 && (
             <>
-              <h3>Mood and activities</h3>
-              <p className="subheading">Average mood on days you did each activity versus days you didn't, since you first did it in this timeframe.</p>
-              <ComparisonTable heading="Activity" rows={activityComparisons.map((comparison) => ({ ...comparison, id: comparison.activity.id, name: comparison.activity.name }))} />
+              <h3>{t('patterns.moodAndActivities')}</h3>
+              <p className="subheading">{t('patterns.moodAndActivitiesHint')}</p>
+              <ComparisonTable heading={t('patterns.activity')} rows={activityComparisons.map((comparison) => ({ ...comparison, id: comparison.activity.id, name: comparison.activity.name }))} />
             </>
           )}
 
-          <h3>Emotions</h3>
+          <h3>{t('patterns.emotions')}</h3>
           {emotions.length === 0 ? (
-            <p className="empty">No emotions picked in check-ins yet.</p>
+            <p className="empty">{t('patterns.noEmotions')}</p>
           ) : (
             <div className="chips">
               {emotions.map(({ emotion, count }) => (
@@ -141,17 +139,17 @@ export default function Patterns({ data, today, onSelect }) {
             </div>
           )}
 
-          <h3>Mood and tags</h3>
+          <h3>{t('patterns.moodAndTags')}</h3>
           {tags.length === 0 ? (
-            <p className="empty">No tags picked in check-ins yet.</p>
+            <p className="empty">{t('patterns.noTags')}</p>
           ) : (
             <>
-              <p className="subheading">Average mood of the check-ins you picked each tag in.</p>
+              <p className="subheading">{t('patterns.moodAndTagsHint')}</p>
               <div className="chips">
                 {tags.map(({ tag, count, averageMood }) => (
                   <span key={tag.id} className="chip static">
                     <span className={`mood-dot mood-${Math.round(averageMood)}`} />
-                    {tag.name} <span className="count">{averageMood.toFixed(1)} · {count}×</span>
+                    {tag.name} <span className="count">{formatDecimal(averageMood)} · {count}×</span>
                   </span>
                 ))}
               </div>
@@ -171,10 +169,10 @@ function HabitRow({ habit, periods, days, onHover, onSelect }) {
         const dueDates = dates.filter((date) => isHabitScheduled(habit, date));
         const doneDayCount = dueDates.filter((date) => isHabitDone(days[date], habit.id)).length;
         const doneText = dueDates.length === 0
-          ? 'not due'
+          ? t('patterns.notDue')
           : dates.length === 1
-            ? (doneDayCount === 1 ? 'done' : 'not done')
-            : `done ${doneDayCount} of ${dueDates.length} days`;
+            ? (doneDayCount === 1 ? t('patterns.done') : t('patterns.notDone'))
+            : t('patterns.doneOfDays', doneDayCount, dueDates.length);
         return (
           <PatternCell
             key={dates[0]}
@@ -212,7 +210,7 @@ function ComparisonTable({ heading, rows }) {
   return (
     <table className="comparison">
       <thead>
-        <tr><th>{heading}</th><th>Done</th><th>Mood when done</th><th>Mood when not</th><th /></tr>
+        <tr><th>{heading}</th><th>{t('patterns.doneHeading')}</th><th>{t('patterns.moodWhenDone')}</th><th>{t('patterns.moodWhenNot')}</th><th /></tr>
       </thead>
       <tbody>
         {rows.map((comparison) => (
@@ -229,13 +227,13 @@ function ComparisonRow({ comparison }) {
   return (
     <tr>
       <td>{name}</td>
-      <td>{plural(doneCount, 'day')}</td>
-      <td>{moodWhenDone === null ? '-' : moodWhenDone.toFixed(1)}</td>
-      <td>{moodWhenSkipped === null ? '-' : moodWhenSkipped.toFixed(1)}</td>
+      <td>{t('days', doneCount)}</td>
+      <td>{moodWhenDone === null ? '-' : formatDecimal(moodWhenDone)}</td>
+      <td>{moodWhenSkipped === null ? '-' : formatDecimal(moodWhenSkipped)}</td>
       <td className="hint">
         {hasEnoughDays
-          ? `${difference >= 0 ? '+' : ''}${difference.toFixed(1)}`
-          : `Needs ${MIN_DAYS_TO_COMPARE} days each way (${doneCount} done, ${skippedCount} not)`}
+          ? formatDecimal(difference, 1, { signDisplay: 'always' })
+          : t('patterns.needsDays', MIN_DAYS_TO_COMPARE, doneCount, skippedCount)}
       </td>
     </tr>
   );

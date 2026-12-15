@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MOODS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+import { MOOD_LEVELS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
 import { formatLong, nowTime } from './dates.js';
+import { kindNouns, t } from './language.js';
 
 const NO_ADDED_OPTIONS = { emotions: [], tags: [] };
 
@@ -132,10 +133,10 @@ export function DailyLog({ date, day, days, isToday, habits, emotions, tags, act
   return (
     <section className="daily-log">
       <h2>
-        Daily log <span className="heading-date">{formatLong(date)}</span>
+        {t('log.title')} <span className="heading-date">{formatLong(date)}</span>
       </h2>
       {entries.length === 0 ? (
-        <p className="empty">Nothing logged on this day yet.</p>
+        <p className="empty">{t('log.empty')}</p>
       ) : (
         <ul className="entry-list" ref={entryListRef}>
           {entries.map((entry) => {
@@ -177,8 +178,8 @@ export function DailyLog({ date, day, days, isToday, habits, emotions, tags, act
                 </button>
                 {isOpen && (
                   <div className="check-in-actions">
-                    <button onClick={() => checkInDraft.edit(checkIn)} disabled={isEditing}>{isEditing ? 'Editing' : 'Edit'}</button>
-                    <button onClick={() => checkInDraft.remove(checkIn.id)}>Delete</button>
+                    <button onClick={() => checkInDraft.edit(checkIn)} disabled={isEditing}>{isEditing ? t('log.editing') : t('log.edit')}</button>
+                    <button onClick={() => checkInDraft.remove(checkIn.id)}>{t('delete')}</button>
                   </div>
                 )}
               </li>
@@ -190,8 +191,8 @@ export function DailyLog({ date, day, days, isToday, habits, emotions, tags, act
         <ActivityForm activities={activities} days={days} isToday={isToday} onLog={logActivity} onCancel={() => setIsLoggingActivity(false)} />
       ) : (
         <div className="daily-log-actions">
-          <button onClick={() => setIsLoggingActivity(true)}>Log activity</button>
-          <button className="primary" onClick={checkInDraft.startNew}>New check-in</button>
+          <button onClick={() => setIsLoggingActivity(true)}>{t('log.logActivity')}</button>
+          <button className="primary" onClick={checkInDraft.startNew}>{t('log.newCheckIn')}</button>
         </div>
       )}
     </section>
@@ -223,7 +224,7 @@ export function CheckInSheet({ date, days, emotions, tags, checkInDraft }) {
   }, [isOpen]);
 
   function close() {
-    if (!hasUnsavedChanges || confirm('Discard this check-in?')) cancel();
+    if (!hasUnsavedChanges || confirm(t('checkIn.discard'))) cancel();
   }
 
   function resizeWithKeys(event) {
@@ -238,7 +239,7 @@ export function CheckInSheet({ date, days, emotions, tags, checkInDraft }) {
       ref={dialogRef}
       className="sheet"
       style={sheetWidth ? { '--sheet-width': `${sheetWidth}px` } : undefined}
-      aria-label="Check-in"
+      aria-label={t('checkIn.title')}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -250,7 +251,7 @@ export function CheckInSheet({ date, days, emotions, tags, checkInDraft }) {
         className="sheet-resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize the check-in sheet"
+        aria-label={t('checkIn.resize')}
         tabIndex={0}
         onPointerDown={(e) => {
           e.preventDefault();
@@ -272,31 +273,31 @@ function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
     <div className="check-ins">
       <div className="sheet-heading">
         <h2>{formatLong(date)}</h2>
-        <button className="sheet-close" onClick={onClose} aria-label="Close">×</button>
+        <button className="sheet-close" onClick={onClose} aria-label={t('checkIn.close')}>×</button>
       </div>
       <fieldset>
         <legend>
-          {isEditing ? `Edit the ${draft.time} check-in` : 'How are you feeling?'}
-          <input type="time" className="time-input" value={draft.time ?? nowTime()} onChange={(e) => e.target.value && update({ time: e.target.value })} aria-label="Time" />
+          {isEditing ? t('checkIn.editAt', draft.time) : t('checkIn.howAreYou')}
+          <input type="time" className="time-input" value={draft.time ?? nowTime()} onChange={(e) => e.target.value && update({ time: e.target.value })} aria-label={t('log.time')} />
         </legend>
         <div className="chips">
-          {MOODS.map((mood) => (
+          {MOOD_LEVELS.map((level) => (
             <button
-              key={mood.level}
-              className={`chip mood-chip mood-${mood.level} ${draft.mood === mood.level ? 'on' : ''}`}
-              aria-pressed={draft.mood === mood.level}
-              onClick={() => update({ mood: mood.level })}
+              key={level}
+              className={`chip mood-chip mood-${level} ${draft.mood === level ? 'on' : ''}`}
+              aria-pressed={draft.mood === level}
+              onClick={() => update({ mood: level })}
             >
-              <span className={`mood-dot mood-${mood.level}`} />
-              {mood.label}
+              <span className={`mood-dot mood-${level}`} />
+              {moodLabel(level)}
             </button>
           ))}
         </div>
       </fieldset>
 
       <OptionPicker
-        title="Emotions"
-        singular="emotion"
+        title={kindNouns('emotions').title}
+        kind={kindNouns('emotions')}
         options={[...emotions, ...addedOptions.emotions]}
         pickCounts={countPicks(days, 'emotions')}
         pickedIds={draft.emotions}
@@ -304,8 +305,8 @@ function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
         onAdd={(name) => addOption('emotions', name)}
       />
       <OptionPicker
-        title="Tags"
-        singular="tag"
+        title={kindNouns('tags').title}
+        kind={kindNouns('tags')}
         options={[...tags, ...addedOptions.tags]}
         pickCounts={countPicks(days, 'tags')}
         pickedIds={draft.tags}
@@ -313,12 +314,12 @@ function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
         onAdd={(name) => addOption('tags', name)}
       />
 
-      <textarea rows={4} placeholder="A note about this moment (optional)" value={draft.note} onChange={(e) => update({ note: e.target.value })} />
+      <textarea rows={4} placeholder={t('checkIn.notePlaceholder')} value={draft.note} onChange={(e) => update({ note: e.target.value })} />
       <div className="form-actions">
         <button className="primary" disabled={draft.mood === null} onClick={save}>
-          {isEditing ? 'Save check-in' : 'Check in'}
+          {isEditing ? t('checkIn.save') : t('checkIn.checkIn')}
         </button>
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{t('cancel')}</button>
       </div>
     </div>
   );
@@ -334,7 +335,7 @@ function HabitDoneEntry({ done, isOpen, onToggle, onTimeChange }) {
       </button>
       {isOpen && (
         <label className="habit-done-time">
-          Done at
+          {t('log.doneAt')}
           <input type="time" value={done.time ?? ''} onChange={(e) => e.target.value && onTimeChange(e.target.value)} />
         </label>
       )}
@@ -356,15 +357,15 @@ function ActivityDoneEntry({ done, isOpen, onToggle, onChange, onDelete }) {
         <div className="activity-done-edit">
           <textarea
             rows={2}
-            placeholder="A note (optional)"
+            placeholder={t('log.notePlaceholder')}
             value={done.note}
             onChange={(e) => onChange({ note: e.target.value })}
             onBlur={() => done.note !== done.note.trim() && onChange({ note: done.note.trim() })}
-            aria-label="Note"
+            aria-label={t('log.note')}
           />
           <div className="check-in-actions">
-            <input type="time" value={done.time} onChange={(e) => e.target.value && onChange({ time: e.target.value })} aria-label="Done at" />
-            <button onClick={onDelete}>Delete</button>
+            <input type="time" value={done.time} onChange={(e) => e.target.value && onChange({ time: e.target.value })} aria-label={t('log.doneAt')} />
+            <button onClick={onDelete}>{t('delete')}</button>
           </div>
         </div>
       )}
@@ -394,8 +395,8 @@ function ActivityForm({ activities, days, isToday, onLog, onCancel }) {
   return (
     <div className="activity-form">
       <OptionPicker
-        title="Activity"
-        singular="activity"
+        title={t('log.activity')}
+        kind={kindNouns('activities')}
         options={options}
         pickCounts={countActivitiesDone(days)}
         pickedIds={activityId ? [activityId] : []}
@@ -403,12 +404,12 @@ function ActivityForm({ activities, days, isToday, onLog, onCancel }) {
         onAdd={addActivity}
       />
       <div className="activity-form-row">
-        <input type="time" className="time-input" value={time ?? nowTime()} onChange={(e) => e.target.value && setTime(e.target.value)} aria-label="Time" />
-        <input placeholder="A note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+        <input type="time" className="time-input" value={time ?? nowTime()} onChange={(e) => e.target.value && setTime(e.target.value)} aria-label={t('log.time')} />
+        <input placeholder={t('log.notePlaceholder')} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('log.note')} />
       </div>
       <div className="form-actions">
-        <button className="primary" disabled={activityId === null} onClick={log}>Log activity</button>
-        <button onClick={onCancel}>Cancel</button>
+        <button className="primary" disabled={activityId === null} onClick={log}>{t('log.logActivity')}</button>
+        <button onClick={onCancel}>{t('cancel')}</button>
       </div>
     </div>
   );
@@ -425,7 +426,8 @@ function PickedNames({ checkIn, emotions, tags }) {
 // A box to type emotions, tags or an activity into, with the picked ones as chips inside it.
 // Under it, the most picked ones to click, or while typing the ones that match; Tab completes the first match and Enter picks.
 // With nothing typed, "Show all" lists every one to browse, still most picked first. A name not seen before is added with `onAdd`.
-function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChange, onAdd }) {
+// `kind` holds the words for what is picked (see kindNouns).
+function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, onAdd }) {
   const [typed, setTyped] = useState('');
   const [isShowingAll, setIsShowingAll] = useState(false);
   const typedName = normaliseOptionName(typed);
@@ -465,12 +467,12 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
             key={option.id}
             className="chip small on"
             onClick={() => onChange(pickedIds.filter((id) => id !== option.id))}
-            aria-label={`Remove ${option.name}`}
+            aria-label={t('picker.remove', option.name)}
           >
             {option.name} <span aria-hidden="true">×</span>
           </button>
         ))}
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Type ${article(singular)} ${singular}`} aria-label={title} />
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={handleKeyDown} placeholder={t('picker.placeholder', kind)} aria-label={title} />
       </div>
       {(suggestions.length > 0 || isNewName) && (
         <div className="chips option-suggestions">
@@ -482,12 +484,12 @@ function OptionPicker({ title, singular, options, pickCounts, pickedIds, onChang
           ))}
           {isNewName && (
             <button className="chip small is-new" onClick={() => pick(typedName)}>
-              Add "{typedName}"
+              {t('picker.add', typedName)}
             </button>
           )}
           {hasMoreToShow && (
             <button className="chip small show-all" onClick={() => setIsShowingAll(!isShowingAll)} aria-expanded={isShowingAll}>
-              {isShowingAll ? 'Show fewer' : `Show all ${matches.length}`}
+              {isShowingAll ? t('picker.showFewer') : t('picker.showAll', matches.length)}
             </button>
           )}
         </div>
@@ -508,8 +510,4 @@ function suggestOptions(options, pickedIds, pickCounts, typedName) {
   const startsWithTyped = offered.filter((option) => normaliseOptionName(option.name).startsWith(typedName));
   const containsTyped = offered.filter((option) => !startsWithTyped.includes(option) && normaliseOptionName(option.name).includes(typedName));
   return [...startsWithTyped, ...containsTyped];
-}
-
-function article(word) {
-  return /^[aeiou]/.test(word) ? 'an' : 'a';
 }

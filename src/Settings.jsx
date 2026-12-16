@@ -6,15 +6,17 @@ import { parseData } from './storage.js';
 import { WrongPassphraseError, decryptDocument, deriveKey, encryptDocument, fromBase64, isEnvelope, toBase64 } from './sync/crypto.js';
 import { APP } from './sync/engine.js';
 import SyncSettings from './SyncSettings.jsx';
+import TideLinkSettings from './TideLinkSettings.jsx';
 
-// sync comes from useSync. startSyncSetup is true right after signing in during sync setup, so the section opens.
+// sync comes from useSync, tideLink from useTideLink. startSyncSetup is true right after signing in during sync setup, so the section opens.
 // language is the id of the app's language, and onLanguageChange(id) switches it.
-export default function Settings({ data, onReplace, sync, startSyncSetup, language, onLanguageChange }) {
+export default function Settings({ data, onReplace, sync, tideLink, startSyncSetup, language, onLanguageChange }) {
   return (
     <details className="settings" open={startSyncSetup || undefined}>
       <summary>{t('settings.title')}</summary>
       <div className="settings-group">
         <SyncSettings sync={sync} startSetup={startSyncSetup} />
+        <TideLinkSettings tideLink={tideLink} sync={sync} />
       </div>
       <DayStartSettings data={data} onReplace={onReplace} />
       <LanguageSettings language={language} onChange={onLanguageChange} />

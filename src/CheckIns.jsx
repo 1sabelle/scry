@@ -106,7 +106,7 @@ function useScrollToNewEntry(keys) {
 
 // An activity is logged from a small form under the log; a name typed for the first time joins the activities when logged.
 // `onActivitiesDoneChange(activitiesDone, addedActivities)` saves both.
-export function DailyLog({ date, day, days, isToday, habits, emotions, tags, activities, dayStartTime, checkInDraft, onHabitsDoneChange, onActivitiesDoneChange }) {
+export function DailyLog({ date, day, days, cycle, isToday, habits, emotions, tags, activities, dayStartTime, checkInDraft, onHabitsDoneChange, onActivitiesDoneChange }) {
   const [openIds, setOpenIds] = useState([]);
   const [isLoggingActivity, setIsLoggingActivity] = useState(false);
   const toggle = (id) => setOpenIds(openIds.includes(id) ? openIds.filter((openId) => openId !== id) : [...openIds, id]);
@@ -135,6 +135,7 @@ export function DailyLog({ date, day, days, isToday, habits, emotions, tags, act
       <h2>
         {t('log.title')} <span className="heading-date">{formatLong(date)}</span>
       </h2>
+      {cycle && <CycleLine cycle={cycle} />}
       {entries.length === 0 ? (
         <p className="empty">{t('log.empty')}</p>
       ) : (
@@ -510,4 +511,14 @@ function suggestOptions(options, pickedIds, pickCounts, typedName) {
   const startsWithTyped = offered.filter((option) => normaliseOptionName(option.name).startsWith(typedName));
   const containsTyped = offered.filter((option) => !startsWithTyped.includes(option) && normaliseOptionName(option.name).includes(typedName));
   return [...startsWithTyped, ...containsTyped];
+}
+
+// Where the day falls in the cycle Tide predicts: "Cycle day 4 · menstrual".
+function CycleLine({ cycle }) {
+  return (
+    <p className={`cycle-line phase-${cycle.phase}`}>
+      <i className="phase-dot" /> {t('cycle.dayAndPhase', cycle.cycleDay, t(`cycle.${cycle.phase}`))}
+      {cycle.isPredictedPeriod && ` · ${t('cycle.expected')}`}
+    </p>
+  );
 }

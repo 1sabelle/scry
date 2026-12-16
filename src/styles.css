@@ -19,6 +19,10 @@
   --mood-3: #9195ca;
   --mood-4: #91cac6;
   --mood-5: #cab891;
+  --phase-menstrual: #e07a7a;
+  --phase-follicular: #9fb8d8;
+  --phase-ovulatory: #8fd0cc;
+  --phase-luteal: #c7a6d6;
   color-scheme: dark;
   /* Native controls, such as the time picker, take the accent instead of the browser's blue where they allow it. */
   accent-color: var(--accent);
@@ -132,6 +136,15 @@ section, .settings, .collapsible {
 .habit-mark { color: var(--accent); font-weight: 700; letter-spacing: -1px; }
 /* A star like the ones in the sky behind the page. */
 .daily-line-mark { color: var(--cream); font-size: 0.7rem; }
+.period-mark { color: var(--phase-menstrual); font-size: 0.55rem; }
+.period-mark.is-predicted { opacity: 0.8; }
+.cycle-line { margin: -4px 0 10px; color: var(--muted); font-size: 0.85rem; }
+.phase-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--phase); margin-right: 4px; }
+.phase-menstrual { --phase: var(--phase-menstrual); }
+.phase-follicular { --phase: var(--phase-follicular); }
+.phase-ovulatory { --phase: var(--phase-ovulatory); }
+.phase-luteal { --phase: var(--phase-luteal); }
+.tide-link { margin-top: 16px; }
 .legend .daily-line-mark { font-size: 0.85rem; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }

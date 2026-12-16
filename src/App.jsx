@@ -5,6 +5,8 @@ import { chooseLanguage, currentLanguage, t } from './language.js';
 import { saveData } from './storage.js';
 import { recordChanges } from './sync/changes.js';
 import { useSync } from './useSync.js';
+import { useTideLink } from './useTideLink.js';
+import { cycleOn } from './tideLink.js';
 import Summary from './Summary.jsx';
 import Calendar from './Calendar.jsx';
 import { CheckInSheet, DailyLog, useCheckInDraft } from './CheckIns.jsx';
@@ -33,6 +35,8 @@ export default function App({ initialData, startSyncSetup = false }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [language, setLanguage] = useState(currentLanguage);
   const today = todayIso(data.dayStartTime);
+  const tideLink = useTideLink(today);
+  const prediction = tideLink.prediction;
   const selectedDay = data.days[selectedDate] ?? EMPTY_DAY;
   const isToday = selectedDate === today;
   const checkInDraft = useCheckInDraft(selectedDate, isToday, selectedDay.checkIns, data.dayStartTime, (checkIns, addedOptions) => {
@@ -84,12 +88,13 @@ export default function App({ initialData, startSyncSetup = false }) {
       <Summary data={data} today={today} />
       <Search days={data.days} onSelect={setSelectedDate} />
       <main className="layout">
-        <Calendar days={data.days} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} />
+        <Calendar days={data.days} prediction={prediction} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} />
         <DailyLog
           key={selectedDate}
           date={selectedDate}
           day={selectedDay}
           days={data.days}
+          cycle={prediction && cycleOn(selectedDate, prediction)}
           isToday={isToday}
           habits={data.habits}
           emotions={data.emotions}
@@ -122,8 +127,8 @@ export default function App({ initialData, startSyncSetup = false }) {
         </section>
       </main>
       <CheckInSheet date={selectedDate} days={data.days} emotions={data.emotions} tags={data.tags} checkInDraft={checkInDraft} />
-      <Patterns data={data} today={today} onSelect={setSelectedDate} />
-      <Settings data={data} onReplace={setData} sync={sync} startSyncSetup={startSyncSetup} language={language} onLanguageChange={changeLanguage} />
+      <Patterns data={data} prediction={prediction} today={today} onSelect={setSelectedDate} />
+      <Settings data={data} onReplace={setData} sync={sync} tideLink={tideLink} startSyncSetup={startSyncSetup} language={language} onLanguageChange={changeLanguage} />
       <footer>
         {sync.isOn ? t('app.storedAndSynced') : t('app.storedHere')}
       </footer>

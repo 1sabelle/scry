@@ -14,6 +14,7 @@ import {
   timeframeDayCount,
 } from './insights.js';
 import { formatDecimal, t } from './language.js';
+import { moodByPhase } from './tideLink.js';
 
 // The chosen timeframe is remembered in this browser, apart from the logged data (it is not exported).
 const TIMEFRAME_KEY = 'scry.patterns.timeframe';
@@ -55,7 +56,8 @@ function describePeriod(dates) {
   return dates.length === 1 ? formatShort(dates[0]) : `${formatShort(dates[0])} - ${formatShort(dates.at(-1))}`;
 }
 
-export default function Patterns({ data, today, onSelect }) {
+// prediction is Tide's cycle prediction when Scry is linked to Tide, or null.
+export default function Patterns({ data, prediction, today, onSelect }) {
   const [hovered, setHovered] = useState(null);
   const [timeframeId, setTimeframeId] = useState(loadTimeframeId);
   const { days, habits } = data;
@@ -66,6 +68,7 @@ export default function Patterns({ data, today, onSelect }) {
   const habitComparisons = compareMoodByHabit(days, habits, periods[0][0]);
   const activityComparisons = compareMoodByActivity(days, data.activities, periods[0][0]);
   const emotions = countEmotions(days, data.emotions, today, dayCount);
+  const phases = prediction ? moodByPhase(days, prediction, periods[0][0], today) : null;
   const tags = moodByTag(days, data.tags, today, dayCount);
   const hasAnything = Object.keys(days).length > 0;
   const tickEvery = Math.ceil(periods.length / TICKS_SHOWN);
@@ -123,6 +126,30 @@ export default function Patterns({ data, today, onSelect }) {
               <h3>{t('patterns.moodAndActivities')}</h3>
               <p className="subheading">{t('patterns.moodAndActivitiesHint')}</p>
               <ComparisonTable heading={t('patterns.activity')} rows={activityComparisons.map((comparison) => ({ ...comparison, id: comparison.activity.id, name: comparison.activity.name }))} />
+            </>
+          )}
+
+          {phases && (
+            <>
+              <h3>{t('patterns.moodAndCycle')}</h3>
+              <p className="subheading">{t('patterns.moodAndCycleHint')}</p>
+              <table className="comparison">
+                <thead>
+                  <tr><th>{t('patterns.phase')}</th><th>{t('patterns.daysHeading')}</th><th>{t('patterns.averageMood')}</th></tr>
+                </thead>
+                <tbody>
+                  {phases.map(({ phase, dayCount, averageMood }) => (
+                    <tr key={phase}>
+                      <td><i className={`phase-dot phase-${phase}`} /> {t(`cycle.${phase}`)}</td>
+                      <td>{t('days', dayCount)}</td>
+                      <td>
+                        {averageMood === null ? '-' : formatDecimal(averageMood)}
+                        {averageMood !== null && dayCount < MIN_DAYS_TO_COMPARE && <span className="hint"> {t('patterns.fewDays')}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </>
           )}
 

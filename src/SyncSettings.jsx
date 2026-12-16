@@ -150,7 +150,7 @@ function SyncOn({ sync, now }) {
   );
 }
 
-function PassphraseForm({ isNew = false, intro, submitLabel, onSubmit, onCancel }) {
+export function PassphraseForm({ isNew = false, intro, submitLabel, onSubmit, onCancel }) {
   const [passphrase, setPassphrase] = useState('');
   const [repeated, setRepeated] = useState('');
   const [understood, setUnderstood] = useState(false);
@@ -234,14 +234,14 @@ export function formatAgo(time, now) {
   return t('sync.onDate', new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }));
 }
 
-function describeProblem(error) {
+export function describeProblem(error) {
   const status = describeFailure(error, null);
   if (status.state === 'offline') return t('sync.serverUnreachable');
   if (status.state === 'signed-out') return t('sync.signedOutTryAgain');
   return status.message ?? t('sync.somethingWentWrong');
 }
 
-function useNow(intervalMs) {
+export function useNow(intervalMs) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);

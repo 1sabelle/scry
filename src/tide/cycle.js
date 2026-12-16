@@ -126,9 +126,12 @@ function fertilityFor(surgeStarts, nextPeriodStart, lutealLength) {
 }
 
 // When the next period may start. After one clear surge this cycle it is counted from ovulation, because the time
-// from ovulation to a period varies much less than the cycle as a whole. Otherwise it is counted from the last period.
-function predictNextPeriodWindow({ lastPeriodStart, surgeStarts, cycleLength, shortestCycle, longestCycle, lutealLength, measuredLutealLengths, isLutealLengthMeasured }) {
-  if (surgeStarts.length !== 1) {
+// from ovulation to a period varies much less than the cycle as a whole, but only once luteal length is measured or
+// there is no cycle history to go on: the person's own cycle lengths say more than the default luteal length.
+// Otherwise it is counted from the last period.
+function predictNextPeriodWindow({ lastPeriodStart, surgeStarts, hasCycleHistory, cycleLength, shortestCycle, longestCycle, lutealLength, measuredLutealLengths, isLutealLengthMeasured }) {
+  const canCountFromOvulation = surgeStarts.length === 1 && (isLutealLengthMeasured || !hasCycleHistory);
+  if (!canCountFromOvulation) {
     return {
       start: addDays(lastPeriodStart, cycleLength),
       earliest: addDays(lastPeriodStart, shortestCycle),
@@ -145,12 +148,8 @@ function predictNextPeriodWindow({ lastPeriodStart, surgeStarts, cycleLength, sh
       latest: addDays(ovulation, Math.max(...measuredLutealLengths)),
     };
   }
-  // Until luteal length is measured, the spread of past cycle lengths stands in for its uncertainty.
-  return {
-    start,
-    earliest: addDays(start, shortestCycle - cycleLength),
-    latest: addDays(start, longestCycle - cycleLength),
-  };
+  // With no cycle history and no measured luteal length, there is no spread to go on.
+  return { start, earliest: start, latest: start };
 }
 
 // Menstrual while the period lasts, follicular until ovulation, ovulatory around it, luteal until the next period.
@@ -226,6 +225,7 @@ export function predictCycles(logs, settings, today) {
   const nextPeriodWindow = predictNextPeriodWindow({
     lastPeriodStart: lastPeriod.start,
     surgeStarts: currentSurgeStarts,
+    hasCycleHistory,
     cycleLength,
     shortestCycle,
     longestCycle,

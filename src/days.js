@@ -63,6 +63,20 @@ export function countActivitiesDone(days) {
 }
 
 // A habit is due on the weekdays it lists, 0 for Monday to 6 for Sunday. A new habit is due every day.
+// An emotion or tag can be graded positive, neutral or negative in Settings, and the check-in form groups them that way.
+// One never graded is neutral; only positive and negative are stored.
+export const TONES = ['positive', 'neutral', 'negative'];
+export const TONED_FIELDS = ['emotions', 'tags'];
+
+export function toneOf(option) {
+  return option.tone ?? 'neutral';
+}
+
+// The options in TONES order, each tone's options kept in the order given: [{ tone, options }], empty tones left out.
+export function groupByTone(options) {
+  return TONES.map((tone) => ({ tone, options: options.filter((option) => toneOf(option) === tone) })).filter((group) => group.options.length > 0);
+}
+
 export const EVERY_WEEKDAY = [0, 1, 2, 3, 4, 5, 6];
 
 export function isHabitScheduled(habit, date) {

@@ -19,6 +19,10 @@
   --mood-3: #9195ca;
   --mood-4: #91cac6;
   --mood-5: #cab891;
+  /* An emotion's or tag's tone shares its colour with a mood: positive with good, neutral with okay, negative with awful. */
+  --tone-positive: var(--mood-4);
+  --tone-neutral: var(--mood-3);
+  --tone-negative: var(--mood-1);
   --phase-menstrual: #e07a7a;
   --phase-follicular: #9fb8d8;
   --phase-ovulatory: #8fd0cc;
@@ -203,6 +207,15 @@ select option, select optgroup { background: #1c1d2b; color: var(--text); }
 .chip kbd { font: inherit; font-size: 0.7rem; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 .chip.is-new { border-style: dashed; }
 .chip.show-all { border-color: transparent; color: var(--muted); }
+/* Emotions and tags tinted by tone, and grouped positive, neutral, negative: each group starts a line of its own. */
+.tone-positive { --tone: var(--tone-positive); }
+.tone-neutral { --tone: var(--tone-neutral); }
+.tone-negative { --tone: var(--tone-negative); }
+.chip[class*='tone-'] { border-color: color-mix(in srgb, var(--tone) 60%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.chip[class*='tone-']:hover { background: color-mix(in srgb, var(--tone) 24%, transparent); }
+.chip.on[class*='tone-'] { background: var(--tone); border-color: var(--tone); color: var(--on-accent); }
+.option-group { flex-basis: 100%; }
+.option-flat { display: contents; }
 .time-input { margin-left: auto; padding: 2px 6px; font-size: 0.85rem; text-transform: none; letter-spacing: 0; color: var(--text); }
 
 button { cursor: pointer; }
@@ -346,6 +359,11 @@ th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
 .settings-group .habit-weekdays .chip { min-width: 2.2em; padding: 2px 0; justify-content: center; }
 .settings-group .habit-weekdays .chip.on:hover:not(:disabled) { background: var(--accent-hover); }
 .settings-group .habit-weekdays .chip.on:disabled { opacity: 1; cursor: default; }
+.tone-setting { display: flex; gap: 2px; align-self: center; }
+.settings-group .tone-setting .tone-button { background: none; border: 1px solid transparent; border-radius: 999px; padding: 4px; line-height: 0; }
+.settings-group .tone-setting .tone-button.on { border-color: var(--tone); }
+.tone-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--tone); }
+.tone-button.on .tone-dot { background: var(--tone); }
 .picked-count { align-self: center; min-width: 2ch; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 /* Sync and encrypted backups. The main action of each step is in the accent colour. */
 .sync p { margin: 4px 0 8px; }

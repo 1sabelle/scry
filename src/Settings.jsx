@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EVERY_WEEKDAY, countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName } from './days.js';
+import { EVERY_WEEKDAY, TONED_FIELDS, TONES, countActivitiesDone, countPicks, findOptionByName, isHabitDone, newId, normaliseOptionName, toneOf } from './days.js';
 import { todayIso, weekdayNames } from './dates.js';
 import { LANGUAGES, kindNouns, t } from './language.js';
 import { parseData } from './storage.js';
@@ -186,6 +186,7 @@ function OptionSettings({ data, onReplace, optionsField, usage }) {
           <button onClick={() => updateOption(option.id, { archived: !option.archived })}>{option.archived ? t('restore') : t('archive')}</button>
           <button onClick={() => deleteOption(option)}>{t('delete')}</button>
           <UseCount description={usage.describeCount(useCounts.get(option.id) ?? 0)} count={useCounts.get(option.id) ?? 0} />
+          {TONED_FIELDS.includes(optionsField) && <ToneSetting option={option} onChange={(tone) => updateOption(option.id, { tone })} />}
         </div>
       ))}
       <div className="add-row">
@@ -198,6 +199,28 @@ function OptionSettings({ data, onReplace, optionsField, usage }) {
         </button>
       </div>
     </details>
+  );
+}
+
+// Grades an emotion or tag positive, neutral or negative, shown in the colour of the mood good, okay or awful. Neutral is stored as no tone.
+function ToneSetting({ option, onChange }) {
+  const current = toneOf(option);
+  return (
+    <div className="tone-setting" role="radiogroup" aria-label={t('settings.tone', option.name)}>
+      {TONES.map((tone) => (
+        <button
+          key={tone}
+          role="radio"
+          aria-checked={tone === current}
+          className={`tone-button tone-${tone} ${tone === current ? 'on' : ''}`}
+          title={t(`tone.${tone}`)}
+          aria-label={t(`tone.${tone}`)}
+          onClick={() => onChange(tone === 'neutral' ? undefined : tone)}
+        >
+          <span className="tone-dot" />
+        </button>
+      ))}
+    </div>
   );
 }
 

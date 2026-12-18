@@ -1,4 +1,4 @@
-import { EVERY_WEEKDAY, MOOD_LEVELS, isEmptyDay } from './days.js';
+import { EVERY_WEEKDAY, MOOD_LEVELS, TONES, isEmptyDay } from './days.js';
 import { MIDNIGHT, isIsoDate } from './dates.js';
 import { idbDelete, idbGet, idbPut, openDatabase } from './idb.js';
 
@@ -160,8 +160,8 @@ export function parseData(savedJson) {
   const errors = [];
   const habits = parseList(json.habits, 'habits', errors, collectHabitErrors, stamped(normalizeHabit));
   // Data saved before emotions or tags became editable has none of them, and gets the ones it picked from then.
-  const emotions = json.emotions === undefined ? LEGACY_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectOptionErrors, stamped(normalizeOption));
-  const tags = json.tags === undefined ? LEGACY_TAGS : parseList(json.tags, 'tags', errors, collectOptionErrors, stamped(normalizeOption));
+  const emotions = json.emotions === undefined ? LEGACY_EMOTIONS : parseList(json.emotions, 'emotions', errors, collectTonedOptionErrors, stamped(normalizeTonedOption));
+  const tags = json.tags === undefined ? LEGACY_TAGS : parseList(json.tags, 'tags', errors, collectTonedOptionErrors, stamped(normalizeTonedOption));
   const activities = parseList(json.activities, 'activities', errors, collectOptionErrors, stamped(normalizeOption));
   const dayStartTime = parseDayStartTime(json.dayStartTime, errors);
   const habitIds = new Set(habits.map((habit) => habit.id));
@@ -277,6 +277,19 @@ function collectOptionErrors(option, where) {
 
 function normalizeOption(option) {
   return { id: option.id, name: option.name, archived: option.archived ?? false };
+}
+
+// Emotions and tags also have a tone. Neutral is left out, so ones never graded stay as they were saved.
+function collectTonedOptionErrors(option, where) {
+  const errors = collectOptionErrors(option, where);
+  if (isObject(option) && option.tone !== undefined && !TONES.includes(option.tone))
+    errors.push(`${where}: tone "${option.tone}" is not positive, neutral or negative.`);
+  return errors;
+}
+
+function normalizeTonedOption(saved) {
+  const option = normalizeOption(saved);
+  return saved.tone === 'positive' || saved.tone === 'negative' ? { ...option, tone: saved.tone } : option;
 }
 
 // A day keeps its valid entries; each invalid entry is reported and dropped on its own.

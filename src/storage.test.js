@@ -213,6 +213,29 @@ describe('parseData', () => {
     expect(data.days).toEqual({ '2026-11-20': { checkIns: [], habitsDone: [], activitiesDone: [], gratitude: 'Sunshine', success: '' } });
   });
 
+  it("keeps an emotion's or tag's tone, leaves neutral out, and reports an unknown one", () => {
+    const { data, errors } = parseData({
+      emotions: [{ id: 'e1', name: 'lugn', tone: 'positive' }, { id: 'e2', name: 'ängslig', tone: 'negative' }],
+      tags: [
+        { id: 't1', name: 'med familj', tone: 'positive' },
+        { id: 't2', name: 'jobb', tone: 'neutral' },
+        { id: 't3', name: 'migraine', tone: 'negative' },
+        { id: 't4', name: 'ältar', tone: 'sad' },
+      ],
+      days: {},
+    });
+    expect(errors).toEqual(['tags[3]: tone "sad" is not positive, neutral or negative.']);
+    expect(data.emotions).toEqual([
+      { id: 'e1', name: 'lugn', archived: false, tone: 'positive' },
+      { id: 'e2', name: 'ängslig', archived: false, tone: 'negative' },
+    ]);
+    expect(data.tags).toEqual([
+      { id: 't1', name: 'med familj', archived: false, tone: 'positive' },
+      { id: 't2', name: 'jobb', archived: false },
+      { id: 't3', name: 'migraine', archived: false, tone: 'negative' },
+    ]);
+  });
+
   it('turns the activities of data saved before tags existed into tags', () => {
     const { data, errors } = parseData({
       activities: [{ id: 'a1', name: 'med familj' }],

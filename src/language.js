@@ -182,6 +182,10 @@ export const MESSAGES = {
     'settings.optionsHint': (kind, howAdded, uses) =>
       `New ${kind.other} are added by ${howAdded}. Renaming ${kind.a} renames it in past ${uses} too, and giving it the name of another merges the two.`,
     'settings.optionName': (kind) => `Name of the ${kind.one}`,
+    'settings.tone': (name) => `How "${name}" feels`,
+    'tone.positive': 'Positive',
+    'tone.neutral': 'Neutral',
+    'tone.negative': 'Negative',
     'settings.allInUse': (kind) => `Every ${kind.one} is in use`,
     'settings.deleteUnusedHint': (kind) => `Delete the ${kind.other} nothing uses`,
     'settings.deleteAllUnused': 'Delete all unused',
@@ -423,6 +427,10 @@ export const MESSAGES = {
     'settings.optionsHint': (kind, howAdded, uses) =>
       `Nya ${kind.other} läggs till genom ${howAdded}. Byter du namn på ${kind.a} byts det även i tidigare ${uses}, och ger du den namnet på en annan slås de ihop.`,
     'settings.optionName': (kind) => `Namn på ${kind.one}`,
+    'settings.tone': (name) => `Hur "${name}" känns`,
+    'tone.positive': 'Positiv',
+    'tone.neutral': 'Neutral',
+    'tone.negative': 'Negativ',
     'settings.allInUse': (kind) => `Varje ${kind.one} används`,
     'settings.deleteUnusedHint': (kind) => `Ta bort de ${kind.other} som inget använder`,
     'settings.deleteAllUnused': 'Ta bort alla oanvända',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MOOD_LEVELS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+import { MOOD_LEVELS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, groupByTone, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, toneOf, upsertById } from './days.js';
 import { formatLong, nowTime } from './dates.js';
 import { kindNouns, t } from './language.js';
 
@@ -304,6 +304,7 @@ function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
         pickedIds={draft.emotions}
         onChange={(ids) => update({ emotions: ids })}
         onAdd={(name) => addOption('emotions', name)}
+        byTone
       />
       <OptionPicker
         title={kindNouns('tags').title}
@@ -313,6 +314,7 @@ function CheckInForm({ date, days, emotions, tags, checkInDraft, onClose }) {
         pickedIds={draft.tags}
         onChange={(ids) => update({ tags: ids })}
         onAdd={(name) => addOption('tags', name)}
+        byTone
       />
 
       <textarea rows={4} placeholder={t('checkIn.notePlaceholder')} value={draft.note} onChange={(e) => update({ note: e.target.value })} />
@@ -427,8 +429,9 @@ function PickedNames({ checkIn, emotions, tags }) {
 // A box to type emotions, tags or an activity into, with the picked ones as chips inside it.
 // Under it, the most picked ones to click, or while typing the ones that match; Tab completes the first match and Enter picks.
 // With nothing typed, "Show all" lists every one to browse, still most picked first. A name not seen before is added with `onAdd`.
-// `kind` holds the words for what is picked (see kindNouns).
-function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, onAdd }) {
+// `kind` holds the words for what is picked (see kindNouns). With `byTone` (emotions and tags), each chip is tinted like the mood good, okay or awful by
+// its tone, and with nothing typed the suggestions are grouped positive, then neutral, then negative.
+function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, onAdd, byTone = false }) {
   const [typed, setTyped] = useState('');
   const [isShowingAll, setIsShowingAll] = useState(false);
   const typedName = normaliseOptionName(typed);
@@ -439,6 +442,9 @@ function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, o
   const hasMoreToShow = !typedName && matches.length > SUGGESTION_COUNT;
   const completion = typedName && suggestions[0] && normaliseOptionName(suggestions[0].name) !== typedName ? suggestions[0] : null;
   const isNewName = typedName !== '' && !findOptionByName(options, typedName);
+  const toneClass = (option) => (byTone ? `tone-${toneOf(option)}` : '');
+  const isGrouped = byTone && !typedName;
+  const suggestionGroups = isGrouped ? groupByTone(suggestions).map((group) => group.options) : [suggestions];
 
   function pick(name) {
     const option = findOptionByName(options, name);
@@ -466,7 +472,7 @@ function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, o
         {picked.map((option) => (
           <button
             key={option.id}
-            className="chip small on"
+            className={`chip small on ${toneClass(option)}`}
             onClick={() => onChange(pickedIds.filter((id) => id !== option.id))}
             aria-label={t('picker.remove', option.name)}
           >
@@ -477,11 +483,15 @@ function OptionPicker({ title, kind, options, pickCounts, pickedIds, onChange, o
       </div>
       {(suggestions.length > 0 || isNewName) && (
         <div className="chips option-suggestions">
-          {suggestions.map((option) => (
-            <button key={option.id} className="chip small" onClick={() => pick(option.name)}>
-              {option.name}
-              {option === completion && <kbd>Tab</kbd>}
-            </button>
+          {suggestionGroups.map((group, i) => (
+            <div key={i} className={isGrouped ? 'chips option-group' : 'option-flat'}>
+              {group.map((option) => (
+                <button key={option.id} className={`chip small ${toneClass(option)}`} onClick={() => pick(option.name)}>
+                  {option.name}
+                  {option === completion && <kbd>Tab</kbd>}
+                </button>
+              ))}
+            </div>
           ))}
           {isNewName && (
             <button className="chip small is-new" onClick={() => pick(typedName)}>

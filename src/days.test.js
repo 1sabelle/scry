@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DAY, countPicks, findOptionByName, hasDailyLine, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
+import { EMPTY_DAY, countPicks, findOptionByName, groupByTone, hasDailyLine, normaliseOptionName, sortByTimeOfDay, upsertById } from './days.js';
 
 describe('hasDailyLine', () => {
   it('is true when gratitude or success is written, ignoring whitespace', () => {
@@ -51,5 +51,26 @@ describe('sortByTimeOfDay', () => {
   it('puts entries without a time first', () => {
     const entries = [{ time: '09:00' }, { time: null }, { time: '08:00' }];
     expect(sortByTimeOfDay(entries, '00:00').map((entry) => entry.time)).toEqual([null, '08:00', '09:00']);
+  });
+});
+
+describe('groupByTone', () => {
+  it('puts positive options first, then neutral (also never graded), then negative, each in the order given', () => {
+    const options = [
+      { id: 'a', tone: 'negative' },
+      { id: 'b' },
+      { id: 'c', tone: 'positive' },
+      { id: 'd', tone: 'negative' },
+      { id: 'e', tone: 'positive' },
+    ];
+    expect(groupByTone(options).map(({ tone, options }) => [tone, options.map((option) => option.id)])).toEqual([
+      ['positive', ['c', 'e']],
+      ['neutral', ['b']],
+      ['negative', ['a', 'd']],
+    ]);
+  });
+
+  it('leaves out tones with nothing in them', () => {
+    expect(groupByTone([{ id: 'a', tone: 'negative' }]).map((group) => group.tone)).toEqual(['negative']);
   });
 });

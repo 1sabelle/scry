@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { MOOD_LEVELS, PAST_DAY_TIME, countActivitiesDone, countPicks, findOptionByName, groupByTone, moodLabel, newId, normaliseOptionName, sortByTimeOfDay, toneOf, upsertById } from './days.js';
 import { formatLong, nowTime } from './dates.js';
 import { kindNouns, t } from './language.js';
@@ -418,12 +418,26 @@ function ActivityForm({ activities, days, isToday, onLog, onCancel }) {
   );
 }
 
-// The emotions a check-in picked, then its tags: "tired, calm · migraine".
+// The emotions a check-in picked, then its tags: "tired, calm · migraine", each name coloured by its tone.
 function PickedNames({ checkIn, emotions, tags }) {
-  const namesOf = (pickedIds, options) => pickedIds.map((id) => options.find((option) => option.id === id)?.name);
-  const groups = [namesOf(checkIn.emotions, emotions), namesOf(checkIn.tags, tags)].filter((names) => names.length > 0);
+  const optionsOf = (pickedIds, options) => pickedIds.flatMap((id) => options.filter((option) => option.id === id));
+  const groups = [optionsOf(checkIn.emotions, emotions), optionsOf(checkIn.tags, tags)].filter((picked) => picked.length > 0);
   if (groups.length === 0) return null;
-  return <span className="check-in-options">{groups.map((names) => names.join(', ')).join(' · ')}</span>;
+  return (
+    <span className="check-in-options">
+      {groups.map((picked, groupIndex) => (
+        <Fragment key={groupIndex}>
+          {groupIndex > 0 && ' · '}
+          {picked.map((option, i) => (
+            <Fragment key={option.id}>
+              {i > 0 && ', '}
+              <span className={`picked-name tone-${toneOf(option)}`}>{option.name}</span>
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 // A box to type emotions, tags or an activity into, with the picked ones as chips inside it.

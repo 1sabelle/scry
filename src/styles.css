@@ -212,7 +212,8 @@ select option, select optgroup { background: #1c1d2b; color: var(--text); }
 .tone-neutral { --tone: var(--tone-neutral); }
 .tone-negative { --tone: var(--tone-negative); }
 .chip[class*='tone-'] { border-color: color-mix(in srgb, var(--tone) 60%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); }
-.chip[class*='tone-']:hover { background: color-mix(in srgb, var(--tone) 24%, transparent); }
+.chip[class*='tone-']:not(.static):hover { background: color-mix(in srgb, var(--tone) 24%, transparent); }
+.chip.static[class*='tone-']:hover { background: color-mix(in srgb, var(--tone) 12%, transparent); }
 .chip.on[class*='tone-'] { background: var(--tone); border-color: var(--tone); color: var(--on-accent); }
 .option-group { flex-basis: 100%; }
 .option-flat { display: contents; }

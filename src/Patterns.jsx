@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isHabitDone, isHabitScheduled, moodLabel } from './days.js';
+import { isHabitDone, isHabitScheduled, moodLabel, toneOf } from './days.js';
 import { formatShort } from './dates.js';
 import {
   MIN_DAYS_TO_COMPARE,
@@ -159,7 +159,7 @@ export default function Patterns({ data, prediction, today, onSelect }) {
           ) : (
             <div className="chips">
               {emotions.map(({ emotion, count }) => (
-                <span key={emotion.id} className="chip static">
+                <span key={emotion.id} className={`chip static tone-${toneOf(emotion)}`}>
                   {emotion.name} <span className="count">{count}</span>
                 </span>
               ))}
